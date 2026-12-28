@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { IonButton, IonContent, IonIcon, IonPage } from '@ionic/react';
+import { IonButton, IonContent, IonIcon, IonPage, IonToggle } from '@ionic/react';
 import { checkmarkCircleOutline } from 'ionicons/icons';
 import AppHeader from '../components/AppHeader';
 import HabitCard from '../components/HabitCard';
 import HabitFormModal from '../components/HabitFormModal';
+import HabitOverviewModal from '../components/HabitOverviewModal';
 import WeeklyCalendar from '../components/WeeklyCalendar';
 import {
   isHabitScheduledOnDate,
@@ -17,13 +18,21 @@ const HabitsPage: React.FC = () => {
   const habits = useHabitStore((s) => s.habits);
   const today = useHabitStore((s) => s.today);
   const selectedDate = useHabitStore((s) => s.selectedDate);
+  const showCardHeatmap = useHabitStore((s) => s.showCardHeatmap);
   const setSelectedDate = useHabitStore((s) => s.setSelectedDate);
+  const setShowCardHeatmap = useHabitStore((s) => s.setShowCardHeatmap);
   const createHabit = useHabitStore((s) => s.createHabit);
   const updateHabit = useHabitStore((s) => s.updateHabit);
   const toggleCheckIn = useHabitStore((s) => s.toggleCheckIn);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitWithMeta | null>(null);
+  const [overviewHabitId, setOverviewHabitId] = useState<string | null>(null);
+
+  const overviewHabit = useMemo(
+    () => habits.find((h) => h.id === overviewHabitId) ?? null,
+    [habits, overviewHabitId],
+  );
 
   const visibleItems = useMemo(() => {
     return habits
@@ -53,6 +62,10 @@ const HabitsPage: React.FC = () => {
   const openEditForm = (habit: HabitWithMeta) => {
     setEditingHabit(habit);
     setIsFormOpen(true);
+  };
+
+  const openOverview = (habit: HabitWithMeta) => {
+    setOverviewHabitId(habit.id);
   };
 
   const handleSave = async (input: HabitFormInput, editingId: string | null) => {
@@ -90,27 +103,56 @@ const HabitsPage: React.FC = () => {
               Buat habit
             </IonButton>
           </div>
-        ) : visibleItems.length === 0 ? (
-          <div className="sw-empty-state">
-            <p className="sw-empty-subtitle">
-              Belum ada habit aktif pada tanggal ini
-            </p>
-          </div>
         ) : (
-          <div className="sw-habit-list">
-            {visibleItems.map(({ habit, isChecked, isDimmed, statusLabel }) => (
-              <HabitCard
-                key={habit.id}
-                habit={habit}
-                checked={isChecked}
-                isDimmed={isDimmed}
-                statusLabel={statusLabel}
-                onCardClick={openEditForm}
-                onToggleCheck={handleToggleCheck}
-              />
-            ))}
-          </div>
+          <>
+            <div className="sw-heatmap-toggle-bar">
+              <IonToggle
+                checked={showCardHeatmap}
+                labelPlacement="start"
+                onIonChange={(e) => {
+                  void setShowCardHeatmap(Boolean(e.detail.checked));
+                }}
+              >
+                <span className="sw-caption">Heatmap</span>
+              </IonToggle>
+            </div>
+
+            {visibleItems.length === 0 ? (
+              <div className="sw-empty-state">
+                <p className="sw-empty-subtitle">
+                  Belum ada habit aktif pada tanggal ini
+                </p>
+              </div>
+            ) : (
+              <div className="sw-habit-list">
+                {visibleItems.map(({ habit, isChecked, isDimmed, statusLabel }) => (
+                  <HabitCard
+                    key={habit.id}
+                    habit={habit}
+                    today={today}
+                    showHeatmap={showCardHeatmap}
+                    checked={isChecked}
+                    isDimmed={isDimmed}
+                    statusLabel={statusLabel}
+                    onCardClick={openOverview}
+                    onToggleCheck={handleToggleCheck}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
+
+        <HabitOverviewModal
+          habit={overviewHabit}
+          today={today}
+          isSuppressedByChildModal={isFormOpen}
+          onClose={() => setOverviewHabitId(null)}
+          onEdit={openEditForm}
+          onToggleDate={(habitId, date) => {
+            void toggleCheckIn(habitId, date);
+          }}
+        />
 
         <HabitFormModal
           isOpen={isFormOpen}

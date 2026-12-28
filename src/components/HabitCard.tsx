@@ -3,10 +3,13 @@ import { IonIcon } from '@ionic/react';
 import { checkmarkOutline } from 'ionicons/icons';
 import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
 import type { HabitWithMeta } from '../types/habit';
+import HabitHeatmap from './HabitHeatmap';
 import MountainIcon from './MountainIcon';
 
 interface HabitCardProps {
   habit: HabitWithMeta;
+  today: string;
+  showHeatmap: boolean;
   checked?: boolean;
   isDimmed?: boolean;
   statusLabel?: string;
@@ -16,6 +19,8 @@ interface HabitCardProps {
 
 const HabitCard: React.FC<HabitCardProps> = ({
   habit,
+  today,
+  showHeatmap,
   checked = false,
   isDimmed = false,
   statusLabel,
@@ -27,51 +32,72 @@ const HabitCard: React.FC<HabitCardProps> = ({
 
   return (
     <article className={`sw-habit-card${isDimmed ? ' is-dimmed' : ''}`}>
-      <button
-        type="button"
-        className="sw-habit-card-main"
-        onClick={() => onCardClick(habit)}
-        aria-label={`Edit habit ${habit.name}`}
-      >
-        <span
-          className="sw-habit-icon-badge"
-          style={{
-            backgroundColor: `color-mix(in oklab, ${colorOption.cssVar} 18%, transparent)`,
-            color: colorOption.cssVar,
-          }}
-          aria-hidden="true"
+      <div className="sw-habit-card-top">
+        <button
+          type="button"
+          className="sw-habit-card-main"
+          onClick={() => onCardClick(habit)}
+          aria-label={`Buka ringkasan ${habit.name}`}
         >
-          <IonIcon icon={iconSrc} />
-        </span>
+          <span
+            className="sw-habit-icon-badge"
+            style={{
+              backgroundColor: `color-mix(in oklab, ${colorOption.cssVar} 18%, transparent)`,
+              color: colorOption.cssVar,
+            }}
+            aria-hidden="true"
+          >
+            <IonIcon icon={iconSrc} />
+          </span>
 
-        <span className="sw-habit-info">
-          <span className="sw-habit-title">{habit.name}</span>
-          {statusLabel && (
-            <span className="sw-habit-status">{statusLabel}</span>
-          )}
-        </span>
+          <span className="sw-habit-info">
+            <span className="sw-habit-title">{habit.name}</span>
+            {statusLabel && (
+              <span className="sw-habit-status">{statusLabel}</span>
+            )}
+          </span>
 
-        <span className="sw-habit-reps" aria-label={`${habit.totalRepetitions} repetisi`}>
-          <MountainIcon size={16} />
-          <span>{habit.totalRepetitions}</span>
-        </span>
-      </button>
+          <span
+            className="sw-habit-reps"
+            aria-label={`${habit.totalRepetitions} repetisi`}
+          >
+            <MountainIcon size={16} />
+            <span>{habit.totalRepetitions}</span>
+          </span>
+        </button>
 
-      <button
-        type="button"
-        className={`sw-habit-check-btn${checked ? ' is-checked' : ''}`}
-        style={
-          checked
-            ? { backgroundColor: colorOption.cssVar, borderColor: colorOption.cssVar }
-            : { borderColor: colorOption.cssVar, color: colorOption.cssVar }
-        }
-        aria-label={checked ? `Batalkan ${habit.name}` : `Tandai ${habit.name} selesai`}
-        aria-pressed={checked}
-        disabled={!onToggleCheck}
-        onClick={() => onToggleCheck?.(habit)}
-      >
-        <IonIcon icon={checkmarkOutline} aria-hidden="true" />
-      </button>
+        <button
+          type="button"
+          className={`sw-habit-check-btn${checked ? ' is-checked' : ''}`}
+          style={
+            checked
+              ? { backgroundColor: colorOption.cssVar, borderColor: colorOption.cssVar }
+              : { borderColor: colorOption.cssVar, color: colorOption.cssVar }
+          }
+          aria-label={checked ? `Batalkan ${habit.name}` : `Tandai ${habit.name} selesai`}
+          aria-pressed={checked}
+          disabled={!onToggleCheck}
+          onClick={() => onToggleCheck?.(habit)}
+        >
+          <IonIcon icon={checkmarkOutline} aria-hidden="true" />
+        </button>
+      </div>
+
+      {showHeatmap && (
+        <div
+          className="sw-habit-card-heatmap"
+          onClick={() => onCardClick(habit)}
+          role="presentation"
+        >
+          <HabitHeatmap
+            variant="card"
+            startDate={habit.startDate}
+            today={today}
+            checkIns={habit.checkIns}
+            colorCssVar={colorOption.cssVar}
+          />
+        </div>
+      )}
     </article>
   );
 };

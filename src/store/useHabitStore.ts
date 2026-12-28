@@ -4,14 +4,18 @@ import { resolveSelectedDateAfterRollover } from '../services/schedule';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 import { getLast7Days, getTodayLocalDate } from '../utils/date';
 
+const SHOW_CARD_HEATMAP_KEY = 'show_card_heatmap';
+
 interface HabitStoreState {
   habits: HabitWithMeta[];
   today: string;
   selectedDate: string;
+  showCardHeatmap: boolean;
   isLoaded: boolean;
   error: string | null;
   loadHabits: () => Promise<void>;
   setSelectedDate: (date: string) => void;
+  setShowCardHeatmap: (show: boolean) => Promise<void>;
   syncToday: () => void;
   createHabit: (input: HabitFormInput) => Promise<string>;
   updateHabit: (id: string, input: HabitFormInput) => Promise<void>;
@@ -24,13 +28,18 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   habits: [],
   today: initialToday,
   selectedDate: initialToday,
+  showCardHeatmap: true,
   isLoaded: false,
   error: null,
 
   async loadHabits() {
     try {
-      const habits = await habitRepository.getActiveHabits();
-      set({ habits, isLoaded: true, error: null });
+      const [habits, heatmapSetting] = await Promise.all([
+        habitRepository.getActiveHabits(),
+        habitRepository.getSetting(SHOW_CARD_HEATMAP_KEY),
+      ]);
+      const showCardHeatmap = heatmapSetting === null ? true : heatmapSetting === '1';
+      set({ habits, showCardHeatmap, isLoaded: true, error: null });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Gagal memuat daftar habit.';
@@ -41,6 +50,17 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
 
   setSelectedDate(date) {
     set({ selectedDate: date });
+  },
+
+  async setShowCardHeatmap(show) {
+    const prev = get().showCardHeatmap;
+    set({ showCardHeatmap: show });
+    try {
+      await habitRepository.setSetting(SHOW_CARD_HEATMAP_KEY, show ? '1' : '0');
+    } catch (err) {
+      set({ showCardHeatmap: prev });
+      throw err;
+    }
   },
 
   syncToday() {
