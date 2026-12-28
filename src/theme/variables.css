@@ -635,6 +635,95 @@ ion-tab-button {
   gap: var(--sw-space-2);
 }
 
+/* Milestones (PRD 8, 11.4) */
+.sw-milestones-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-4);
+}
+
+.sw-milestone-track {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-2);
+}
+
+.sw-milestone-track-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sw-space-2);
+  flex-wrap: wrap;
+}
+
+.sw-milestone-track-title {
+  font-size: var(--sw-text-caption);
+  font-weight: 700;
+  color: var(--sw-text);
+}
+
+.sw-milestone-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--sw-heatmap-empty);
+  overflow: hidden;
+}
+
+.sw-milestone-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 200ms ease;
+}
+
+.sw-milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: var(--sw-space-2);
+  margin-top: var(--sw-space-1);
+}
+
+.sw-milestone-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding: var(--sw-space-2) var(--sw-space-1);
+  border-radius: 12px;
+  background: var(--sw-bg);
+  border: 1px solid var(--sw-border);
+  opacity: 0.55;
+}
+
+.sw-milestone-badge.is-achieved {
+  opacity: 1;
+}
+
+.sw-milestone-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sw-heatmap-empty);
+  color: var(--sw-text-muted);
+  font-size: 18px;
+}
+
+.sw-milestone-name {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--sw-text);
+}
+
+.sw-milestone-target {
+  font-size: 11px;
+  color: var(--sw-text-muted);
+}
+
 .sw-habit-card.is-dimmed {
   opacity: 0.56;
 }

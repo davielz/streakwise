@@ -17,12 +17,16 @@ import {
   calendarOutline,
   closeOutline,
   createOutline,
+  ellipseOutline,
   ellipsisVertical,
+  flameOutline,
   pauseCircleOutline,
   shareSocialOutline,
+  trophyOutline,
 } from 'ionicons/icons';
 import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
 import { formatFrequencySummary } from '../services/habitForm';
+import { evaluateHabitMilestones } from '../services/milestones';
 import { getActiveSnooze } from '../services/pauses';
 import { calculateHabitStats, formatSuccessRate } from '../services/stats';
 import type { HabitWithMeta } from '../types/habit';
@@ -126,7 +130,12 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
     });
   }, [habit, today]);
 
-  if (!habit || !stats) {
+  const milestones = useMemo(
+    () => (stats ? evaluateHabitMilestones(stats) : null),
+    [stats],
+  );
+
+  if (!habit || !stats || !milestones) {
     return null;
   }
 
@@ -305,13 +314,82 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             </div>
           </section>
 
-          {/* Milestones preview (akan diisi di Tahap 8) */}
+          {/* Milestones (PRD 8 & 11.4) */}
           <section className="sw-overview-section">
-            <h2 className="sw-section-heading">Milestones</h2>
-            <div className="sw-card-surface">
-              <p className="sw-caption">
-                Lencana milestone akan ditampilkan setelah fitur milestone diaktifkan.
-              </p>
+            <div className="sw-overview-heatmap-bar">
+              <h2 className="sw-section-heading">Milestones</h2>
+              <span className="sw-overview-reps-count">
+                {milestones.totalAchieved}/{milestones.totalBadges} diraih
+              </span>
+            </div>
+
+            <div className="sw-card-surface sw-milestones-card">
+              {[
+                {
+                  title: 'Total repetisi',
+                  track: milestones.repetitions,
+                  icon: trophyOutline,
+                },
+                {
+                  title: 'Streak terpanjang',
+                  track: milestones.streak,
+                  icon: flameOutline,
+                },
+              ].map(({ title, track, icon }) => (
+                <div key={track.category} className="sw-milestone-track">
+                  <div className="sw-milestone-track-head">
+                    <span className="sw-milestone-track-title">{title}</span>
+                    <span className="sw-caption">
+                      {track.nextTarget
+                        ? `${track.currentValue}/${track.nextTarget.target} → ${track.nextTarget.name}`
+                        : 'Semua diraih'}
+                    </span>
+                  </div>
+
+                  <div
+                    className="sw-milestone-progress"
+                    role="progressbar"
+                    aria-label={`Progres ${title}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={track.progressPercent}
+                  >
+                    <div
+                      className="sw-milestone-progress-fill"
+                      style={{
+                        width: `${track.progressPercent}%`,
+                        backgroundColor: colorOption.cssVar,
+                      }}
+                    />
+                  </div>
+
+                  <div className="sw-milestone-grid">
+                    {track.badges.map((badge) => (
+                      <div
+                        key={badge.id}
+                        className={`sw-milestone-badge${badge.achieved ? ' is-achieved' : ''}`}
+                      >
+                        <span
+                          className="sw-milestone-icon"
+                          style={
+                            badge.achieved
+                              ? {
+                                  backgroundColor: colorOption.cssVar,
+                                  color: '#17100E',
+                                }
+                              : undefined
+                          }
+                          aria-hidden="true"
+                        >
+                          <IonIcon icon={badge.achieved ? icon : ellipseOutline} />
+                        </span>
+                        <span className="sw-milestone-name">{badge.name}</span>
+                        <span className="sw-milestone-target">{badge.target}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
         </div>
