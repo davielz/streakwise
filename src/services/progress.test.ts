@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import type { HabitWithMeta } from '../types/habit';
+import {
+  buildCombinedHeatmap,
+  calculateProgressSummary,
+  getAchievedMilestones,
+  getPeriodBounds,
+} from './progress';
+
+function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
+  const startDate = overrides.startDate ?? '2026-12-21';
+  const frequencyHistory = overrides.frequencyHistory ?? [
+    {
+      id: 'f1',
+      habitId: overrides.id ?? 'h1',
+      effectiveFrom: startDate,
+      frequencyType: 'daily',
+      daysOfWeek: [],
+      timesPerWeek: 0,
+    },
+  ];
+  const checkIns = overrides.checkIns ?? [];
+  return {
+    id: 'h1',
+    name: 'Baca',
+    icon: 'book',
+    color: 'orange',
+    description: null,
+    startDate,
+    reminderTime: null,
+    createdAt: `${startDate}T08:00:00`,
+    archivedAt: null,
+    currentFrequency: {
+      frequencyType: frequencyHistory[0].frequencyType,
+      daysOfWeek: frequencyHistory[0].daysOfWeek,
+      timesPerWeek: frequencyHistory[0].timesPerWeek,
+    },
+    frequencyHistory,
+    checkIns,
+    pauses: [],
+    totalRepetitions: checkIns.length,
+    ...overrides,
+  };
+}
+
+describe('progress service (pure logic)', () => {
+  const today = '2026-12-28'; // Senin
+
+  it('computes week/month/year period bounds locally', () => {
+    expect(getPeriodBounds('week', '2026-12-30')).toEqual({
+      start: '2026-12-28',
+      end: '2027-01-03',
+      evalEnd: '2026-12-30',
+    });
+    expect(getPeriodBounds('month', today)).toEqual({
+      start: '2026-12-01',
+      end: '2026-12-31',
+      evalEnd: '2026-12-28',
+    });
+    expect(getPeriodBounds('year', today)).toEqual({
+      start: '2026-01-01',
+      end: '2026-12-31',
+      evalEnd: '2026-12-28',
+    });
+  });
+
+  it('returns empty state cleanly when there are no check-ins', () => {
+    const summary = calculateProgressSummary([makeHabit()], 'week', today);
+    expect(summary.hasAnyCheckIn).toBe(false);
+    expect(summary.completed).toBe(0);
+    expect(summary.perfectDays).toBe(0);
+    expect(summary.successRate).toBeNull();
+    expect(summary.barData).toHaveLength(7);
+  });
+
+  it('excludes archived and times_per_week habits from perfect days and combined heatmap', () => {
+    const dailyHabit = makeHabit({
+      id: 'h1',
+      name: 'Minum air',
+      startDate: '2026-12-21',
+      checkIns: ['2026-12-21', '2026-12-22'],
+    });
+    const weeklyHabit = makeHabit({
+      id: 'h2',
+      name: 'Lari',
+      startDate: '2026-12-21',
+      frequencyHistory: [
+        {
+          id: 'f2',
+          habitId: 'h2',
+          effectiveFrom: '2026-12-21',
+          frequencyType: 'times_per_week',
+          daysOfWeek: [],
+          timesPerWeek: 3,
+        },
+      ],
+      checkIns: [],
+    });
+    const archivedHabit = makeHabit({
+      id: 'h3',
+      name: 'Lama',
+      startDate: '2026-12-21',
+      archivedAt: '2026-12-25T10:00:00',
+      checkIns: ['2026-12-21', '2026-12-22', '2026-12-23'],
+    });
+
+    const summary = calculateProgressSummary(
+      [dailyHabit, weeklyHabit, archivedHabit],
+      'month',
+      '2026-12-23',
+    );
+    // Hanya dailyHabit yang dihitung -> 2 hari sempurna (21 & 22)
+    expect(summary.perfectDays).toBe(2);
+    expect(summary.completed).toBe(2); // archivedHabit dikecualikan
+    expect(summary.rankings.map((r) => r.habitId)).toEqual(['h1', 'h2']);
+
+    const heatmap = buildCombinedHeatmap(
+      [dailyHabit, weeklyHabit, archivedHabit],
+      '2026-12-23',
+    );
+    const dec21 = heatmap.cells.find((c) => c.date === '2026-12-21');
+    const dec23 = heatmap.cells.find((c) => c.date === '2026-12-23');
+    expect(dec21).toMatchObject({ completed: 1, scheduled: 1, level: 4 });
+    expect(dec23).toMatchObject({ completed: 0, scheduled: 1, level: 0 });
+  });
+
+  it('orders habit rankings by success rate descending', () => {
+    const hA = makeHabit({
+      id: 'hA',
+      name: 'A',
+      startDate: '2026-12-21',
+      checkIns: ['2026-12-21'],
+    });
+    const hB = makeHabit({
+      id: 'hB',
+      name: 'B',
+      startDate: '2026-12-21',
+      checkIns: ['2026-12-21', '2026-12-22', '2026-12-23'],
+    });
+    const summary = calculateProgressSummary([hA, hB], 'month', '2026-12-24');
+    expect(summary.rankings[0].habitId).toBe('hB');
+    expect(summary.rankings[0].successRate).toBe(100);
+    expect(summary.rankings[1].habitId).toBe('hA');
+    expect(summary.rankings[1].successRate).toBe(33);
+  });
+
+  it('builds 12 monthly bars for year view', () => {
+    const h = makeHabit({
+      startDate: '2026-01-01',
+      checkIns: ['2026-01-05', '2026-01-06', '2026-12-28'],
+    });
+    const summary = calculateProgressSummary([h], 'year', today);
+    expect(summary.barData).toHaveLength(12);
+    expect(summary.barData[0]).toMatchObject({ label: 'Jan', value: 2 });
+    expect(summary.barData[11]).toMatchObject({ label: 'Des', value: 1 });
+  });
+
+  it('collects and sorts achieved milestones by most recent date', () => {
+    const h1 = makeHabit({
+      id: 'h1',
+      name: 'Baca',
+      startDate: '2026-12-20',
+      checkIns: ['2026-12-20', '2026-12-21', '2026-12-22'],
+    });
+    const h2 = makeHabit({
+      id: 'h2',
+      name: 'Air',
+      startDate: '2026-12-25',
+      checkIns: ['2026-12-25'],
+    });
+    const achieved = getAchievedMilestones([h1, h2], today);
+    expect(achieved.map((a) => `${a.habitId}:${a.badgeName}`)).toEqual([
+      'h2:First Step', // 2026-12-25
+      'h1:Spark', // 2026-12-22
+      'h1:First Step', // 2026-12-20
+    ]);
+  });
+});
