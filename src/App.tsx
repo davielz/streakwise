@@ -45,10 +45,17 @@ const MIN_LOADING_MS = 1000;
 const AppShell: React.FC = () => {
   const { resolved } = useTheme();
   const syncToday = useHabitStore((s) => s.syncToday);
+  const syncNotifications = useHabitStore((s) => s.syncNotifications);
   const [isReady, setIsReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
-  useDayRollover(syncToday);
+  const handleAppResume = useCallback(() => {
+    if (isReady) {
+      void syncNotifications(false);
+    }
+  }, [isReady, syncNotifications]);
+
+  useDayRollover(syncToday, handleAppResume);
 
   const bootstrap = useCallback(async () => {
     setDbError(null);
@@ -57,6 +64,7 @@ const AppShell: React.FC = () => {
     try {
       await initDatabase();
       await useHabitStore.getState().loadHabits();
+      void useHabitStore.getState().syncNotifications(false);
 
       const elapsed = Date.now() - startedAt;
       const remaining = Math.max(0, MIN_LOADING_MS - elapsed);

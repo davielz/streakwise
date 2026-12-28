@@ -7,7 +7,10 @@ import { msUntilNextLocalMidnight } from '../utils/date';
  * Memantau pergantian hari lokal saat aplikasi tetap terbuka, tab aktif kembali,
  * atau aplikasi kembali dari latar belakang (Android).
  */
-export function useDayRollover(onCheckDay: () => void): void {
+export function useDayRollover(
+  onCheckDay: () => void,
+  onResume?: () => void,
+): void {
   useEffect(() => {
     let midnightTimer: number | undefined;
 
@@ -25,6 +28,7 @@ export function useDayRollover(onCheckDay: () => void): void {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         onCheckDay();
+        onResume?.();
         scheduleNextMidnightCheck();
       }
     };
@@ -42,6 +46,7 @@ export function useDayRollover(onCheckDay: () => void): void {
       void App.addListener('appStateChange', ({ isActive }) => {
         if (isActive) {
           onCheckDay();
+          onResume?.();
           scheduleNextMidnightCheck();
         }
       }).then((handle) => {
@@ -59,5 +64,5 @@ export function useDayRollover(onCheckDay: () => void): void {
         void appStateListenerHandle.remove();
       }
     };
-  }, [onCheckDay]);
+  }, [onCheckDay, onResume]);
 }

@@ -395,6 +395,8 @@ ion-tab-button {
   font-size: var(--sw-text-title);
   font-weight: 700;
   color: var(--sw-text);
+  min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 .sw-overview-section {
@@ -423,7 +425,7 @@ ion-tab-button {
   display: inline-flex;
   align-items: center;
   gap: var(--sw-space-1);
-  min-height: 40px;
+  min-height: var(--sw-touch-min);
   padding: var(--sw-space-1) var(--sw-space-3);
   border-radius: 10px;
   border: 1px solid var(--sw-border);
@@ -471,6 +473,8 @@ ion-tab-button {
   color: var(--sw-text);
   text-align: end;
   font-weight: 500;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 .sw-stats-grid {
@@ -1117,14 +1121,18 @@ ion-tab-button {
 
 .sw-field-error {
   font-size: var(--sw-text-caption);
-  color: var(--sw-habit-red);
+  color: #DC2626;
+}
+
+.ion-palette-dark .sw-field-error {
+  color: #FCA5A5;
 }
 
 .sw-link-btn {
   background: transparent;
   border: 0;
   padding: var(--sw-space-1) var(--sw-space-2);
-  min-height: 36px;
+  min-height: var(--sw-touch-min);
   color: var(--sw-accent);
   font: inherit;
   font-size: var(--sw-text-caption);

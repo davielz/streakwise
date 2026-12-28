@@ -430,7 +430,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
               }
             />
             <span className="sw-caption">
-              Opsional. Notifikasi dijadwalkan pada tahap berikutnya.
+              Opsional. Waktu pengingat dapat meleset sedikit tanpa alarm presisi.
             </span>
           </div>
 

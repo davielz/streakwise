@@ -1,3 +1,12 @@
+import type { capSQLiteSet } from '@capacitor-community/sqlite';
+import type {
+  BackupDatabaseTables,
+  CheckInBackupRow,
+  FrequencyHistoryBackupRow,
+  HabitBackupRow,
+  PauseBackupRow,
+  SettingBackupRow,
+} from '../services/backup';
 import {
   normalizeDaysOfWeek,
   parseDaysOfWeek,
@@ -526,6 +535,99 @@ export const habitRepository = {
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
       [key, value],
     );
+    await persistWebStore();
+  },
+
+  async exportAllData(): Promise<BackupDatabaseTables> {
+    const db = await getDatabase();
+    const [habitsRes, checkInsRes, pausesRes, freqsRes, settingsRes] =
+      await Promise.all([
+        db.query('SELECT * FROM habits ORDER BY created_at ASC, id ASC'),
+        db.query('SELECT * FROM check_ins ORDER BY date ASC, id ASC'),
+        db.query('SELECT * FROM pauses ORDER BY start_date ASC, id ASC'),
+        db.query(
+          'SELECT * FROM frequency_history ORDER BY effective_from ASC, id ASC',
+        ),
+        db.query('SELECT * FROM settings ORDER BY key ASC'),
+      ]);
+
+    return {
+      habits: (habitsRes.values ?? []) as HabitBackupRow[],
+      check_ins: (checkInsRes.values ?? []) as CheckInBackupRow[],
+      pauses: (pausesRes.values ?? []) as PauseBackupRow[],
+      frequency_history: (freqsRes.values ?? []) as FrequencyHistoryBackupRow[],
+      settings: (settingsRes.values ?? []) as SettingBackupRow[],
+    };
+  },
+
+  /**
+   * Mengganti seluruh isi database dalam satu transaksi atomik (rollback bila gagal).
+   */
+  async replaceAllData(data: BackupDatabaseTables): Promise<void> {
+    const db = await getDatabase();
+    const statements: capSQLiteSet[] = [
+      { statement: 'DELETE FROM check_ins', values: [] },
+      { statement: 'DELETE FROM pauses', values: [] },
+      { statement: 'DELETE FROM frequency_history', values: [] },
+      { statement: 'DELETE FROM habits', values: [] },
+      { statement: 'DELETE FROM settings', values: [] },
+    ];
+
+    for (const h of data.habits) {
+      statements.push({
+        statement: `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, created_at, archived_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        values: [
+          h.id,
+          h.name,
+          h.icon,
+          h.color,
+          h.description,
+          h.start_date,
+          h.reminder_time,
+          h.created_at,
+          h.archived_at,
+        ],
+      });
+    }
+
+    for (const c of data.check_ins) {
+      statements.push({
+        statement: `INSERT INTO check_ins (id, habit_id, date) VALUES (?, ?, ?)`,
+        values: [c.id, c.habit_id, c.date],
+      });
+    }
+
+    for (const p of data.pauses) {
+      statements.push({
+        statement: `INSERT INTO pauses (id, habit_id, type, start_date, end_date) VALUES (?, ?, ?, ?, ?)`,
+        values: [p.id, p.habit_id, p.type, p.start_date, p.end_date],
+      });
+    }
+
+    for (const f of data.frequency_history) {
+      statements.push({
+        statement: `INSERT INTO frequency_history (id, habit_id, effective_from, frequency_type, days_of_week, times_per_week)
+                    VALUES (?, ?, ?, ?, ?, ?)`,
+        values: [
+          f.id,
+          f.habit_id,
+          f.effective_from,
+          f.frequency_type,
+          f.days_of_week,
+          f.times_per_week,
+        ],
+      });
+    }
+
+    for (const s of data.settings) {
+      statements.push({
+        statement: `INSERT INTO settings (key, value) VALUES (?, ?)`,
+        values: [s.key, s.value],
+      });
+    }
+
+    await db.executeSet(statements, true);
     await persistWebStore();
   },
 };
