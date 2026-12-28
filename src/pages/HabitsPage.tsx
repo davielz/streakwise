@@ -24,6 +24,9 @@ const HabitsPage: React.FC = () => {
   const createHabit = useHabitStore((s) => s.createHabit);
   const updateHabit = useHabitStore((s) => s.updateHabit);
   const toggleCheckIn = useHabitStore((s) => s.toggleCheckIn);
+  const snoozeHabit = useHabitStore((s) => s.snoozeHabit);
+  const endSnooze = useHabitStore((s) => s.endSnooze);
+  const archiveHabit = useHabitStore((s) => s.archiveHabit);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitWithMeta | null>(null);
@@ -152,6 +155,9 @@ const HabitsPage: React.FC = () => {
           onToggleDate={(habitId, date) => {
             void toggleCheckIn(habitId, date);
           }}
+          onSnooze={snoozeHabit}
+          onEndSnooze={endSnooze}
+          onArchive={archiveHabit}
         />
 
         <HabitFormModal

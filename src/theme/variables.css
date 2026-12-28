@@ -567,6 +567,74 @@ ion-tab-button {
   cursor: default;
 }
 
+/* Tunda & Arsip (PRD 10, 11.6, 11.8) */
+.sw-snooze-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-3);
+  padding: var(--sw-space-3);
+  border-radius: var(--sw-radius-card);
+  background: color-mix(in oklab, var(--sw-accent) 14%, var(--sw-card));
+  border: 1px solid var(--sw-accent);
+}
+
+.sw-snooze-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--sw-text-caption);
+}
+
+.sw-snooze-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-4);
+  padding: var(--sw-space-4);
+}
+
+.sw-snooze-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sw-space-2);
+}
+
+.sw-snooze-preview {
+  margin: 0;
+  font-size: var(--sw-text-caption);
+  font-weight: 600;
+  color: var(--sw-accent);
+}
+
+.sw-archive-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-3);
+  padding: var(--sw-space-4);
+}
+
+.sw-archive-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-3);
+  padding: var(--sw-space-3);
+  border-radius: var(--sw-radius-card);
+  background: var(--sw-card);
+  border: 1px solid var(--sw-border);
+}
+
+.sw-archive-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-3);
+}
+
+.sw-archive-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sw-space-2);
+}
+
 .sw-habit-card.is-dimmed {
   opacity: 0.56;
 }

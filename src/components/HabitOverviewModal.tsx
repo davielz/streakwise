@@ -23,11 +23,13 @@ import {
 } from 'ionicons/icons';
 import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
 import { formatFrequencySummary } from '../services/habitForm';
+import { getActiveSnooze } from '../services/pauses';
 import { calculateHabitStats, formatSuccessRate } from '../services/stats';
 import type { HabitWithMeta } from '../types/habit';
 import { formatReadableLocalDate } from '../utils/date';
 import EditDatesModal from './EditDatesModal';
 import HabitHeatmap from './HabitHeatmap';
+import SnoozeModal from './SnoozeModal';
 
 interface IonBackButtonEvent extends Event {
   detail: {
@@ -45,6 +47,9 @@ interface HabitOverviewModalProps {
   onClose: () => void;
   onEdit: (habit: HabitWithMeta) => void;
   onToggleDate: (habitId: string, date: string) => void;
+  onSnooze: (habitId: string, startDate: string, endDate: string) => Promise<void>;
+  onEndSnooze: (habitId: string) => Promise<void>;
+  onArchive: (habitId: string) => Promise<void>;
 }
 
 const POPOVER_BACK_PRIORITY = 120;
@@ -57,10 +62,14 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   onClose,
   onEdit,
   onToggleDate,
+  onSnooze,
+  onEndSnooze,
+  onArchive,
 }) => {
   const [popoverEvent, setPopoverEvent] = useState<Event | undefined>(undefined);
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [isEditDatesOpen, setIsEditDatesOpen] = useState(false);
+  const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const menuBtnRef = useRef<HTMLIonButtonElement | null>(null);
 
@@ -70,6 +79,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
     if (!isOpen) {
       setIsPopoverOpen(false);
       setIsEditDatesOpen(false);
+      setIsSnoozeOpen(false);
     }
   }, [isOpen]);
 
@@ -87,7 +97,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
         return;
       }
 
-      if (!isEditDatesOpen && !isSuppressedByChildModal) {
+      if (!isEditDatesOpen && !isSnoozeOpen && !isSuppressedByChildModal) {
         event.detail.register(OVERVIEW_BACK_PRIORITY, () => {
           onClose();
         });
@@ -96,7 +106,14 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
 
     document.addEventListener('ionBackButton', handleBack);
     return () => document.removeEventListener('ionBackButton', handleBack);
-  }, [isOpen, isPopoverOpen, isEditDatesOpen, isSuppressedByChildModal, onClose]);
+  }, [
+    isOpen,
+    isPopoverOpen,
+    isEditDatesOpen,
+    isSnoozeOpen,
+    isSuppressedByChildModal,
+    onClose,
+  ]);
 
   const stats = useMemo(() => {
     if (!habit) return null;
@@ -116,6 +133,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   const colorOption = HABIT_COLOR_MAP[habit.color] ?? HABIT_COLOR_MAP.orange;
   const iconSrc = getHabitIconSrc(habit.icon);
   const createdDateStr = habit.createdAt.slice(0, 10);
+  const activeSnooze = getActiveSnooze(habit.pauses, today);
 
   return (
     <IonModal
@@ -172,6 +190,27 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             </span>
             <h1 className="sw-overview-title">{habit.name}</h1>
           </div>
+
+          {activeSnooze && (
+            <div className="sw-snooze-banner">
+              <div className="sw-snooze-banner-text">
+                <strong>Sedang ditunda</strong>
+                <span>
+                  {activeSnooze.endDate
+                    ? `Sampai ${formatReadableLocalDate(activeSnooze.endDate)}`
+                    : 'Aktif'}
+                </span>
+              </div>
+              <IonButton
+                size="small"
+                fill="outline"
+                color="primary"
+                onClick={() => void onEndSnooze(habit.id)}
+              >
+                Akhiri penundaan
+              </IonButton>
+            </div>
+          )}
 
           {/* Heatmap detail (PRD 5.2 & 11.4) */}
           <section className="sw-overview-section">
@@ -300,7 +339,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             detail={false}
             onClick={() => {
               setIsPopoverOpen(false);
-              setToastMessage('Tunda habit akan hadir di tahap berikutnya');
+              setIsSnoozeOpen(true);
             }}
           >
             <IonIcon slot="start" icon={pauseCircleOutline} aria-hidden="true" />
@@ -311,7 +350,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             detail={false}
             onClick={() => {
               setIsPopoverOpen(false);
-              setToastMessage('Arsipkan habit akan hadir di tahap berikutnya');
+              void onArchive(habit.id).then(() => onClose());
             }}
           >
             <IonIcon slot="start" icon={archiveOutline} aria-hidden="true" />
@@ -329,6 +368,14 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
         colorCssVar={colorOption.cssVar}
         onToggleDate={(date) => onToggleDate(habit.id, date)}
         onClose={() => setIsEditDatesOpen(false)}
+      />
+
+      <SnoozeModal
+        isOpen={isSnoozeOpen}
+        habitName={habit.name}
+        today={today}
+        onConfirm={(startDate, endDate) => onSnooze(habit.id, startDate, endDate)}
+        onClose={() => setIsSnoozeOpen(false)}
       />
 
       <IonToast

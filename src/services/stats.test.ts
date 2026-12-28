@@ -249,4 +249,36 @@ describe('calculateHabitStats (pure logic)', () => {
       successRate: 100,
     });
   });
+
+  it('13. does not break times_per_week streak when snoozed or archived mid-week', () => {
+    const pauses: Pause[] = [
+      {
+        id: 'p1',
+        habitId: 'h1',
+        type: 'snooze',
+        startDate: '2026-12-23',
+        endDate: '2026-12-26', // 4 hari snooze -> sisa 3 hari aktif -> floor(3*3/7)=1
+      },
+      {
+        id: 'p2',
+        habitId: 'h1',
+        type: 'archive',
+        startDate: '2026-12-29',
+        endDate: '2027-01-01', // 4 hari arsip di minggu berikutnya -> floor(3*3/7)=1
+      },
+    ];
+    const res = calculateHabitStats({
+      startDate: '2026-12-21', // Senin
+      today: '2027-01-04', // Senin
+      checkIns: ['2026-12-21', '2027-01-02'],
+      frequencyHistory: [makeFreq('f1', '2026-12-21', 'times_per_week', [], 3)],
+      pauses,
+    });
+    expect(res).toMatchObject({
+      totalRepetitions: 2,
+      currentStreak: 2,
+      bestStreak: 2,
+      successRate: 100,
+    });
+  });
 });

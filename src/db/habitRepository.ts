@@ -4,6 +4,7 @@ import {
   resolveFrequencyUpdateAction,
   serializeDaysOfWeek,
 } from '../services/habitForm';
+import { buildClosePausePlan } from '../services/pauses';
 import type {
   FrequencyConfig,
   FrequencyHistoryEntry,
@@ -158,6 +159,50 @@ async function getPausesMap(
   return map;
 }
 
+async function hydrateHabits(rows: HabitRow[]): Promise<HabitWithMeta[]> {
+  const ids = rows.map((r) => r.id);
+  const [freqMap, checkInsMap, pausesMap] = await Promise.all([
+    getFrequencyHistoryMap(ids),
+    getCheckInsMap(ids),
+    getPausesMap(ids),
+  ]);
+
+  return rows.map((row) => {
+    const history = freqMap.get(row.id) ?? [];
+    const checkIns = checkInsMap.get(row.id) ?? [];
+    const pauses = pausesMap.get(row.id) ?? [];
+    const latest = history[history.length - 1];
+    const currentFrequency: FrequencyConfig = latest
+      ? {
+          frequencyType: latest.frequencyType,
+          daysOfWeek: latest.daysOfWeek,
+          timesPerWeek: latest.timesPerWeek,
+        }
+      : {
+          frequencyType: 'daily',
+          daysOfWeek: [],
+          timesPerWeek: 0,
+        };
+
+    return {
+      id: row.id,
+      name: row.name,
+      icon: row.icon,
+      color: row.color,
+      description: row.description,
+      startDate: row.start_date,
+      reminderTime: row.reminder_time,
+      createdAt: row.created_at,
+      archivedAt: row.archived_at,
+      currentFrequency,
+      frequencyHistory: history,
+      checkIns,
+      pauses,
+      totalRepetitions: checkIns.length,
+    };
+  });
+}
+
 export const habitRepository = {
   async getActiveHabits(): Promise<HabitWithMeta[]> {
     const db = await getDatabase();
@@ -168,48 +213,146 @@ export const habitRepository = {
        ORDER BY h.created_at ASC, h.id ASC`,
     );
 
-    const rows = (result.values ?? []) as HabitRow[];
-    const ids = rows.map((r) => r.id);
-    const [freqMap, checkInsMap, pausesMap] = await Promise.all([
-      getFrequencyHistoryMap(ids),
-      getCheckInsMap(ids),
-      getPausesMap(ids),
+    return hydrateHabits((result.values ?? []) as HabitRow[]);
+  },
+
+  async getArchivedHabits(): Promise<HabitWithMeta[]> {
+    const db = await getDatabase();
+    const result = await db.query(
+      `SELECT h.*
+       FROM habits h
+       WHERE h.archived_at IS NOT NULL
+       ORDER BY h.archived_at DESC, h.id ASC`,
+    );
+
+    return hydrateHabits((result.values ?? []) as HabitRow[]);
+  },
+
+  async snoozeHabit(
+    habitId: string,
+    startDate: string,
+    endDate: string,
+  ): Promise<void> {
+    const db = await getDatabase();
+    const existing = await db.query(
+      `SELECT id, start_date
+       FROM pauses
+       WHERE habit_id = ? AND type = 'snooze' AND start_date <= ? AND (end_date IS NULL OR end_date >= ?)`,
+      [habitId, endDate, startDate],
+    );
+
+    const rows = (existing.values ?? []) as { id: string; start_date: string }[];
+    for (const row of rows) {
+      const plan = buildClosePausePlan(
+        { id: row.id, startDate: row.start_date },
+        startDate,
+      );
+      if (plan.action === 'delete') {
+        await db.run('DELETE FROM pauses WHERE id = ?', [plan.pauseId]);
+      } else {
+        await db.run('UPDATE pauses SET end_date = ? WHERE id = ?', [
+          plan.endDate,
+          plan.pauseId,
+        ]);
+      }
+    }
+
+    await db.run(
+      `INSERT INTO pauses (id, habit_id, type, start_date, end_date)
+       VALUES (?, ?, 'snooze', ?, ?)`,
+      [generateId('pause'), habitId, startDate, endDate],
+    );
+    await persistWebStore();
+  },
+
+  async endSnooze(habitId: string, today: string): Promise<void> {
+    const db = await getDatabase();
+    const result = await db.query(
+      `SELECT id, start_date
+       FROM pauses
+       WHERE habit_id = ? AND type = 'snooze' AND start_date <= ? AND (end_date IS NULL OR end_date >= ?)`,
+      [habitId, today, today],
+    );
+
+    for (const row of (result.values ?? []) as { id: string; start_date: string }[]) {
+      const plan = buildClosePausePlan(
+        { id: row.id, startDate: row.start_date },
+        today,
+      );
+      if (plan.action === 'delete') {
+        await db.run('DELETE FROM pauses WHERE id = ?', [plan.pauseId]);
+      } else {
+        await db.run('UPDATE pauses SET end_date = ? WHERE id = ?', [
+          plan.endDate,
+          plan.pauseId,
+        ]);
+      }
+    }
+
+    await persistWebStore();
+  },
+
+  async archiveHabit(habitId: string, today: string): Promise<void> {
+    const db = await getDatabase();
+    const archivedAt = getLocalDateTimeString();
+
+    await db.run('UPDATE habits SET archived_at = ? WHERE id = ?', [
+      archivedAt,
+      habitId,
     ]);
 
-    return rows.map((row) => {
-      const history = freqMap.get(row.id) ?? [];
-      const checkIns = checkInsMap.get(row.id) ?? [];
-      const pauses = pausesMap.get(row.id) ?? [];
-      const latest = history[history.length - 1];
-      const currentFrequency: FrequencyConfig = latest
-        ? {
-            frequencyType: latest.frequencyType,
-            daysOfWeek: latest.daysOfWeek,
-            timesPerWeek: latest.timesPerWeek,
-          }
-        : {
-            frequencyType: 'daily',
-            daysOfWeek: [],
-            timesPerWeek: 0,
-          };
+    const openArchive = await db.query(
+      `SELECT id FROM pauses WHERE habit_id = ? AND type = 'archive' AND end_date IS NULL`,
+      [habitId],
+    );
+    if ((openArchive.values ?? []).length === 0) {
+      await db.run(
+        `INSERT INTO pauses (id, habit_id, type, start_date, end_date)
+         VALUES (?, ?, 'archive', ?, NULL)`,
+        [generateId('pause'), habitId, today],
+      );
+    }
 
-      return {
-        id: row.id,
-        name: row.name,
-        icon: row.icon,
-        color: row.color,
-        description: row.description,
-        startDate: row.start_date,
-        reminderTime: row.reminder_time,
-        createdAt: row.created_at,
-        archivedAt: row.archived_at,
-        currentFrequency,
-        frequencyHistory: history,
-        checkIns,
-        pauses,
-        totalRepetitions: checkIns.length,
-      };
-    });
+    await persistWebStore();
+  },
+
+  async restoreHabit(habitId: string, today: string): Promise<void> {
+    const db = await getDatabase();
+
+    await db.run('UPDATE habits SET archived_at = NULL WHERE id = ?', [habitId]);
+
+    const openArchives = await db.query(
+      `SELECT id, start_date FROM pauses WHERE habit_id = ? AND type = 'archive' AND end_date IS NULL`,
+      [habitId],
+    );
+    for (const row of (openArchives.values ?? []) as {
+      id: string;
+      start_date: string;
+    }[]) {
+      const plan = buildClosePausePlan(
+        { id: row.id, startDate: row.start_date },
+        today,
+      );
+      if (plan.action === 'delete') {
+        await db.run('DELETE FROM pauses WHERE id = ?', [plan.pauseId]);
+      } else {
+        await db.run('UPDATE pauses SET end_date = ? WHERE id = ?', [
+          plan.endDate,
+          plan.pauseId,
+        ]);
+      }
+    }
+
+    await persistWebStore();
+  },
+
+  async deleteHabit(habitId: string): Promise<void> {
+    const db = await getDatabase();
+    await db.run('DELETE FROM check_ins WHERE habit_id = ?', [habitId]);
+    await db.run('DELETE FROM pauses WHERE habit_id = ?', [habitId]);
+    await db.run('DELETE FROM frequency_history WHERE habit_id = ?', [habitId]);
+    await db.run('DELETE FROM habits WHERE id = ?', [habitId]);
+    await persistWebStore();
   },
 
   /**

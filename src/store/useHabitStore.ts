@@ -8,24 +8,32 @@ const SHOW_CARD_HEATMAP_KEY = 'show_card_heatmap';
 
 interface HabitStoreState {
   habits: HabitWithMeta[];
+  archivedHabits: HabitWithMeta[];
   today: string;
   selectedDate: string;
   showCardHeatmap: boolean;
   isLoaded: boolean;
   error: string | null;
   loadHabits: () => Promise<void>;
+  loadArchivedHabits: () => Promise<void>;
   setSelectedDate: (date: string) => void;
   setShowCardHeatmap: (show: boolean) => Promise<void>;
   syncToday: () => void;
   createHabit: (input: HabitFormInput) => Promise<string>;
   updateHabit: (id: string, input: HabitFormInput) => Promise<void>;
   toggleCheckIn: (habitId: string, date: string) => Promise<boolean>;
+  snoozeHabit: (habitId: string, startDate: string, endDate: string) => Promise<void>;
+  endSnooze: (habitId: string) => Promise<void>;
+  archiveHabit: (habitId: string) => Promise<void>;
+  restoreHabit: (habitId: string) => Promise<void>;
+  deleteHabit: (habitId: string) => Promise<void>;
 }
 
 const initialToday = getTodayLocalDate();
 
 export const useHabitStore = create<HabitStoreState>((set, get) => ({
   habits: [],
+  archivedHabits: [],
   today: initialToday,
   selectedDate: initialToday,
   showCardHeatmap: true,
@@ -34,18 +42,24 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
 
   async loadHabits() {
     try {
-      const [habits, heatmapSetting] = await Promise.all([
+      const [habits, archivedHabits, heatmapSetting] = await Promise.all([
         habitRepository.getActiveHabits(),
+        habitRepository.getArchivedHabits(),
         habitRepository.getSetting(SHOW_CARD_HEATMAP_KEY),
       ]);
       const showCardHeatmap = heatmapSetting === null ? true : heatmapSetting === '1';
-      set({ habits, showCardHeatmap, isLoaded: true, error: null });
+      set({ habits, archivedHabits, showCardHeatmap, isLoaded: true, error: null });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Gagal memuat daftar habit.';
       set({ error: message, isLoaded: true });
       throw err;
     }
+  },
+
+  async loadArchivedHabits() {
+    const archivedHabits = await habitRepository.getArchivedHabits();
+    set({ archivedHabits });
   },
 
   setSelectedDate(date) {
@@ -120,5 +134,30 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       set({ habits: prevHabits });
       throw err;
     }
+  },
+
+  async snoozeHabit(habitId, startDate, endDate) {
+    await habitRepository.snoozeHabit(habitId, startDate, endDate);
+    await get().loadHabits();
+  },
+
+  async endSnooze(habitId) {
+    await habitRepository.endSnooze(habitId, get().today);
+    await get().loadHabits();
+  },
+
+  async archiveHabit(habitId) {
+    await habitRepository.archiveHabit(habitId, get().today);
+    await get().loadHabits();
+  },
+
+  async restoreHabit(habitId) {
+    await habitRepository.restoreHabit(habitId, get().today);
+    await get().loadHabits();
+  },
+
+  async deleteHabit(habitId) {
+    await habitRepository.deleteHabit(habitId);
+    await get().loadHabits();
   },
 }));
