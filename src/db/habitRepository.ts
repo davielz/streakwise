@@ -11,6 +11,8 @@ import type {
   HabitColorKey,
   HabitFormInput,
   HabitWithMeta,
+  Pause,
+  PauseType,
 } from '../types/habit';
 import { getLocalDateTimeString, getTodayLocalDate } from '../utils/date';
 import { generateId, getDatabase, persistWebStore } from './sqlite';
@@ -35,6 +37,19 @@ interface FrequencyHistoryRow {
   frequency_type: FrequencyType;
   days_of_week: string | null;
   times_per_week: number | null;
+}
+
+interface CheckInRow {
+  habit_id: string;
+  date: string;
+}
+
+interface PauseRow {
+  id: string;
+  habit_id: string;
+  type: PauseType;
+  start_date: string;
+  end_date: string | null;
 }
 
 function mapFrequencyRow(row: FrequencyHistoryRow): FrequencyHistoryEntry {
@@ -86,22 +101,85 @@ async function getFrequencyHistoryMap(
   return map;
 }
 
+async function getCheckInsMap(
+  habitIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
+  if (habitIds.length === 0) return map;
+
+  const db = await getDatabase();
+  const placeholders = habitIds.map(() => '?').join(', ');
+  const result = await db.query(
+    `SELECT habit_id, date
+     FROM check_ins
+     WHERE habit_id IN (${placeholders})
+     ORDER BY date ASC`,
+    [...habitIds],
+  );
+
+  for (const raw of (result.values ?? []) as CheckInRow[]) {
+    const list = map.get(raw.habit_id) ?? [];
+    list.push(raw.date);
+    map.set(raw.habit_id, list);
+  }
+
+  return map;
+}
+
+async function getPausesMap(
+  habitIds: readonly string[],
+): Promise<Map<string, Pause[]>> {
+  const map = new Map<string, Pause[]>();
+  if (habitIds.length === 0) return map;
+
+  const db = await getDatabase();
+  const placeholders = habitIds.map(() => '?').join(', ');
+  const result = await db.query(
+    `SELECT id, habit_id, type, start_date, end_date
+     FROM pauses
+     WHERE habit_id IN (${placeholders})
+     ORDER BY start_date ASC, id ASC`,
+    [...habitIds],
+  );
+
+  for (const raw of (result.values ?? []) as PauseRow[]) {
+    const pause: Pause = {
+      id: raw.id,
+      habitId: raw.habit_id,
+      type: raw.type,
+      startDate: raw.start_date,
+      endDate: raw.end_date,
+    };
+    const list = map.get(pause.habitId) ?? [];
+    list.push(pause);
+    map.set(pause.habitId, list);
+  }
+
+  return map;
+}
+
 export const habitRepository = {
   async getActiveHabits(): Promise<HabitWithMeta[]> {
     const db = await getDatabase();
     const result = await db.query(
-      `SELECT h.*,
-              (SELECT COUNT(*) FROM check_ins c WHERE c.habit_id = h.id) AS total_repetitions
+      `SELECT h.*
        FROM habits h
        WHERE h.archived_at IS NULL
        ORDER BY h.created_at ASC, h.id ASC`,
     );
 
     const rows = (result.values ?? []) as HabitRow[];
-    const freqMap = await getFrequencyHistoryMap(rows.map((r) => r.id));
+    const ids = rows.map((r) => r.id);
+    const [freqMap, checkInsMap, pausesMap] = await Promise.all([
+      getFrequencyHistoryMap(ids),
+      getCheckInsMap(ids),
+      getPausesMap(ids),
+    ]);
 
     return rows.map((row) => {
       const history = freqMap.get(row.id) ?? [];
+      const checkIns = checkInsMap.get(row.id) ?? [];
+      const pauses = pausesMap.get(row.id) ?? [];
       const latest = history[history.length - 1];
       const currentFrequency: FrequencyConfig = latest
         ? {
@@ -126,9 +204,43 @@ export const habitRepository = {
         createdAt: row.created_at,
         archivedAt: row.archived_at,
         currentFrequency,
-        totalRepetitions: Number(row.total_repetitions ?? 0),
+        frequencyHistory: history,
+        checkIns,
+        pauses,
+        totalRepetitions: checkIns.length,
       };
     });
+  },
+
+  /**
+   * Toggle check-in untuk (habitId, date). Maksimal 1 check per hari (UNIQUE constraint).
+   * Mengembalikan true jika sekarang tercentang, false jika dibatalkan.
+   */
+  async toggleCheckIn(habitId: string, date: string): Promise<boolean> {
+    const db = await getDatabase();
+    const existing = await db.query(
+      'SELECT id FROM check_ins WHERE habit_id = ? AND date = ?',
+      [habitId, date],
+    );
+
+    let isNowChecked: boolean;
+    if ((existing.values ?? []).length > 0) {
+      await db.run('DELETE FROM check_ins WHERE habit_id = ? AND date = ?', [
+        habitId,
+        date,
+      ]);
+      isNowChecked = false;
+    } else {
+      await db.run(
+        `INSERT OR IGNORE INTO check_ins (id, habit_id, date)
+         VALUES (?, ?, ?)`,
+        [generateId('chk'), habitId, date],
+      );
+      isNowChecked = true;
+    }
+
+    await persistWebStore();
+    return isNowChecked;
   },
 
   async createHabit(input: HabitFormInput): Promise<string> {

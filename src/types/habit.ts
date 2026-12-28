@@ -57,6 +57,9 @@ export interface Pause {
 
 export interface HabitWithMeta extends Habit {
   currentFrequency: FrequencyConfig;
+  frequencyHistory: FrequencyHistoryEntry[];
+  checkIns: string[]; // Daftar tanggal YYYY-MM-DD (unik per habit)
+  pauses: Pause[];
   totalRepetitions: number;
 }
 

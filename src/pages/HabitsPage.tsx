@@ -1,19 +1,49 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { IonButton, IonContent, IonIcon, IonPage } from '@ionic/react';
 import { checkmarkCircleOutline } from 'ionicons/icons';
 import AppHeader from '../components/AppHeader';
 import HabitCard from '../components/HabitCard';
 import HabitFormModal from '../components/HabitFormModal';
+import WeeklyCalendar from '../components/WeeklyCalendar';
+import {
+  isHabitScheduledOnDate,
+  isHabitSnoozedOnDate,
+  isHabitVisibleOnDate,
+} from '../services/schedule';
 import { useHabitStore } from '../store/useHabitStore';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 
 const HabitsPage: React.FC = () => {
   const habits = useHabitStore((s) => s.habits);
+  const today = useHabitStore((s) => s.today);
+  const selectedDate = useHabitStore((s) => s.selectedDate);
+  const setSelectedDate = useHabitStore((s) => s.setSelectedDate);
   const createHabit = useHabitStore((s) => s.createHabit);
   const updateHabit = useHabitStore((s) => s.updateHabit);
+  const toggleCheckIn = useHabitStore((s) => s.toggleCheckIn);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitWithMeta | null>(null);
+
+  const visibleItems = useMemo(() => {
+    return habits
+      .filter((habit) => isHabitVisibleOnDate(habit, selectedDate))
+      .map((habit) => {
+        const isScheduled = isHabitScheduledOnDate(
+          habit.frequencyHistory,
+          selectedDate,
+        );
+        const isSnoozed = isHabitSnoozedOnDate(habit.pauses, selectedDate);
+        const isChecked = habit.checkIns.includes(selectedDate);
+        const isDimmed = !isScheduled || isSnoozed;
+        const statusLabel = isSnoozed
+          ? 'Ditunda'
+          : !isScheduled
+            ? 'Tidak dijadwalkan'
+            : undefined;
+        return { habit, isChecked, isDimmed, statusLabel };
+      });
+  }, [habits, selectedDate]);
 
   const openCreateForm = () => {
     setEditingHabit(null);
@@ -33,9 +63,20 @@ const HabitsPage: React.FC = () => {
     }
   };
 
+  const handleToggleCheck = (habit: HabitWithMeta) => {
+    void toggleCheckIn(habit.id, selectedDate);
+  };
+
   return (
     <IonPage>
-      <AppHeader onAddHabit={openCreateForm} />
+      <AppHeader onAddHabit={openCreateForm}>
+        <WeeklyCalendar
+          today={today}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+        />
+      </AppHeader>
+
       <IonContent fullscreen>
         {habits.length === 0 ? (
           <div className="sw-empty-state">
@@ -49,13 +90,23 @@ const HabitsPage: React.FC = () => {
               Buat habit
             </IonButton>
           </div>
+        ) : visibleItems.length === 0 ? (
+          <div className="sw-empty-state">
+            <p className="sw-empty-subtitle">
+              Belum ada habit aktif pada tanggal ini
+            </p>
+          </div>
         ) : (
           <div className="sw-habit-list">
-            {habits.map((habit) => (
+            {visibleItems.map(({ habit, isChecked, isDimmed, statusLabel }) => (
               <HabitCard
                 key={habit.id}
                 habit={habit}
+                checked={isChecked}
+                isDimmed={isDimmed}
+                statusLabel={statusLabel}
                 onCardClick={openEditForm}
+                onToggleCheck={handleToggleCheck}
               />
             ))}
           </div>

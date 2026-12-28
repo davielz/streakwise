@@ -321,6 +321,87 @@ ion-tab-button {
   padding: var(--sw-space-2) var(--sw-space-3) var(--sw-space-2) var(--sw-space-2);
   color: var(--sw-text);
   border: 1px solid var(--sw-border);
+  transition: opacity 150ms ease;
+}
+
+.sw-habit-card.is-dimmed {
+  opacity: 0.56;
+}
+
+/* Kalender mingguan (PRD 4.1, 11.3) */
+.sw-week-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--sw-space-1);
+  padding: var(--sw-space-2) var(--sw-space-3) var(--sw-space-3);
+  background: var(--sw-bg);
+  border-bottom: 1px solid var(--sw-border);
+}
+
+.sw-week-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sw-space-1);
+  min-height: 56px;
+  padding: var(--sw-space-1) 0;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--sw-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sw-week-day:focus-visible {
+  outline: 2px solid var(--sw-accent);
+  outline-offset: 2px;
+}
+
+.sw-week-day-label {
+  font-size: var(--sw-text-caption);
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.sw-week-day-num {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--sw-text);
+  border: 1.5px solid transparent;
+}
+
+.sw-week-day.is-today .sw-week-day-label {
+  color: var(--sw-primary);
+  font-weight: 700;
+}
+
+.sw-week-day.is-today .sw-week-day-num {
+  border-color: var(--sw-primary);
+  color: var(--sw-primary);
+}
+
+.sw-week-day.is-selected {
+  background: var(--sw-card);
+  border-color: var(--sw-accent);
+}
+
+.sw-week-day.is-selected .sw-week-day-num {
+  background: var(--sw-primary);
+  border-color: var(--sw-primary);
+  color: var(--sw-primary-contrast);
+}
+
+.sw-week-day.is-today.is-selected .sw-week-day-num {
+  box-shadow: 0 0 0 2px var(--sw-bg), 0 0 0 4px var(--sw-primary);
 }
 
 .sw-habit-card-main {
@@ -363,11 +444,25 @@ ion-tab-button {
   flex-shrink: 0;
 }
 
-.sw-habit-title {
+.sw-habit-info {
   flex: 1 1 auto;
   min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sw-habit-title {
   font-size: var(--sw-text-body);
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sw-habit-status {
+  font-size: 12px;
+  color: var(--sw-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -1,18 +1,29 @@
 import { create } from 'zustand';
 import { habitRepository } from '../db/habitRepository';
+import { resolveSelectedDateAfterRollover } from '../services/schedule';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
+import { getLast7Days, getTodayLocalDate } from '../utils/date';
 
 interface HabitStoreState {
   habits: HabitWithMeta[];
+  today: string;
+  selectedDate: string;
   isLoaded: boolean;
   error: string | null;
   loadHabits: () => Promise<void>;
+  setSelectedDate: (date: string) => void;
+  syncToday: () => void;
   createHabit: (input: HabitFormInput) => Promise<string>;
   updateHabit: (id: string, input: HabitFormInput) => Promise<void>;
+  toggleCheckIn: (habitId: string, date: string) => Promise<boolean>;
 }
+
+const initialToday = getTodayLocalDate();
 
 export const useHabitStore = create<HabitStoreState>((set, get) => ({
   habits: [],
+  today: initialToday,
+  selectedDate: initialToday,
   isLoaded: false,
   error: null,
 
@@ -28,6 +39,25 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     }
   },
 
+  setSelectedDate(date) {
+    set({ selectedDate: date });
+  },
+
+  syncToday() {
+    const newToday = getTodayLocalDate();
+    const { today: prevToday, selectedDate } = get();
+    if (newToday === prevToday) return;
+
+    const validWindowDates = getLast7Days(newToday).map((d) => d.date);
+    const nextSelected = resolveSelectedDateAfterRollover(
+      prevToday,
+      newToday,
+      selectedDate,
+      validWindowDates,
+    );
+    set({ today: newToday, selectedDate: nextSelected });
+  },
+
   async createHabit(input) {
     const id = await habitRepository.createHabit(input);
     await get().loadHabits();
@@ -37,5 +67,38 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   async updateHabit(id, input) {
     await habitRepository.updateHabit(id, input);
     await get().loadHabits();
+  },
+
+  async toggleCheckIn(habitId, date) {
+    const prevHabits = get().habits;
+
+    // Update optimistik supaya check/uncheck & jumlah repetisi terasa instan.
+    let optimisticChecked = false;
+    set({
+      habits: prevHabits.map((h) => {
+        if (h.id !== habitId) return h;
+        const alreadyChecked = h.checkIns.includes(date);
+        optimisticChecked = !alreadyChecked;
+        const nextCheckIns = alreadyChecked
+          ? h.checkIns.filter((d) => d !== date)
+          : [...h.checkIns, date].sort();
+        return {
+          ...h,
+          checkIns: nextCheckIns,
+          totalRepetitions: nextCheckIns.length,
+        };
+      }),
+    });
+
+    try {
+      const actualChecked = await habitRepository.toggleCheckIn(habitId, date);
+      if (actualChecked !== optimisticChecked) {
+        await get().loadHabits();
+      }
+      return actualChecked;
+    } catch (err) {
+      set({ habits: prevHabits });
+      throw err;
+    }
   },
 }));

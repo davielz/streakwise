@@ -11,9 +11,10 @@ import streakwiseLogo from '../../assets/logo/streakwise.svg';
 
 interface AppHeaderProps {
   onAddHabit?: () => void;
+  children?: React.ReactNode;
 }
 
-const AppHeader: React.FC<AppHeaderProps> = ({ onAddHabit }) => {
+const AppHeader: React.FC<AppHeaderProps> = ({ onAddHabit, children }) => {
   return (
     <IonHeader translucent={false} className="ion-no-border">
       <IonToolbar>
@@ -54,6 +55,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ onAddHabit }) => {
           </IonButton>
         </IonButtons>
       </IonToolbar>
+      {children}
     </IonHeader>
   );
 };

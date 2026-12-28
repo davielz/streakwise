@@ -8,6 +8,8 @@ import MountainIcon from './MountainIcon';
 interface HabitCardProps {
   habit: HabitWithMeta;
   checked?: boolean;
+  isDimmed?: boolean;
+  statusLabel?: string;
   onCardClick: (habit: HabitWithMeta) => void;
   onToggleCheck?: (habit: HabitWithMeta) => void;
 }
@@ -15,6 +17,8 @@ interface HabitCardProps {
 const HabitCard: React.FC<HabitCardProps> = ({
   habit,
   checked = false,
+  isDimmed = false,
+  statusLabel,
   onCardClick,
   onToggleCheck,
 }) => {
@@ -22,7 +26,7 @@ const HabitCard: React.FC<HabitCardProps> = ({
   const iconSrc = getHabitIconSrc(habit.icon);
 
   return (
-    <article className="sw-habit-card">
+    <article className={`sw-habit-card${isDimmed ? ' is-dimmed' : ''}`}>
       <button
         type="button"
         className="sw-habit-card-main"
@@ -40,7 +44,12 @@ const HabitCard: React.FC<HabitCardProps> = ({
           <IonIcon icon={iconSrc} />
         </span>
 
-        <span className="sw-habit-title">{habit.name}</span>
+        <span className="sw-habit-info">
+          <span className="sw-habit-title">{habit.name}</span>
+          {statusLabel && (
+            <span className="sw-habit-status">{statusLabel}</span>
+          )}
+        </span>
 
         <span className="sw-habit-reps" aria-label={`${habit.totalRepetitions} repetisi`}>
           <MountainIcon size={16} />

@@ -35,6 +35,7 @@ import ArchivePage from './pages/ArchivePage';
 import SettingsPage from './pages/SettingsPage';
 import MilestonesPage from './pages/MilestonesPage';
 import { initDatabase } from './db/sqlite';
+import { useDayRollover } from './hooks/useDayRollover';
 import { useHabitStore } from './store/useHabitStore';
 
 setupIonicReact({ mode: 'md' });
@@ -43,8 +44,11 @@ const MIN_LOADING_MS = 1000;
 
 const AppShell: React.FC = () => {
   const { resolved } = useTheme();
+  const syncToday = useHabitStore((s) => s.syncToday);
   const [isReady, setIsReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
+
+  useDayRollover(syncToday);
 
   const bootstrap = useCallback(async () => {
     setDbError(null);
