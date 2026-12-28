@@ -16,6 +16,10 @@ const config: CapacitorConfig = {
       initialViewportFitValueHint: 'cover',
       style: 'DARK',
     },
+    CapacitorSQLite: {
+      iosIsEncryption: false,
+      androidIsEncryption: false,
+    },
   },
 };
 

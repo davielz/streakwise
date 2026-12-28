@@ -1,0 +1,482 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  IonAlert,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonModal,
+  IonTitle,
+  IonToolbar,
+} from '@ionic/react';
+import {
+  addOutline,
+  checkmarkOutline,
+  removeOutline,
+} from 'ionicons/icons';
+import {
+  HABIT_COLORS,
+  HABIT_ICONS,
+  WEEKDAYS,
+} from '../constants/habitOptions';
+import {
+  createEmptyHabitForm,
+  habitToFormInput,
+  isHabitFormDirty,
+  isHabitFormValid,
+  validateHabitForm,
+} from '../services/habitForm';
+import type {
+  FrequencyType,
+  HabitFormInput,
+  HabitWithMeta,
+  WeekdayNumber,
+} from '../types/habit';
+import { getTodayLocalDate } from '../utils/date';
+
+interface IonBackButtonEvent extends Event {
+  detail: {
+    register: (
+      priority: number,
+      handler: (processNextHandler: () => void) => void | Promise<void>,
+    ) => void;
+  };
+}
+
+interface HabitFormModalProps {
+  isOpen: boolean;
+  editingHabit: HabitWithMeta | null;
+  onClose: () => void;
+  onSave: (input: HabitFormInput, editingId: string | null) => Promise<void>;
+}
+
+const MODAL_BACK_PRIORITY = 105;
+
+const HabitFormModal: React.FC<HabitFormModalProps> = ({
+  isOpen,
+  editingHabit,
+  onClose,
+  onSave,
+}) => {
+  const today = useMemo(() => getTodayLocalDate(), [isOpen]);
+  const [initialForm, setInitialForm] = useState<HabitFormInput>(() =>
+    createEmptyHabitForm(today),
+  );
+  const [form, setForm] = useState<HabitFormInput>(() =>
+    createEmptyHabitForm(today),
+  );
+  const [touched, setTouched] = useState<{
+    name?: boolean;
+    startDate?: boolean;
+    frequency?: boolean;
+  }>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [showDiscardAlert, setShowDiscardAlert] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const base = editingHabit
+      ? habitToFormInput(editingHabit)
+      : createEmptyHabitForm(today);
+    setInitialForm(base);
+    setForm(base);
+    setTouched({});
+    setSaveError(null);
+    setIsSaving(false);
+    setShowDiscardAlert(false);
+  }, [isOpen, editingHabit, today]);
+
+  const errors = useMemo(() => validateHabitForm(form, today), [form, today]);
+  const isValid = useMemo(() => isHabitFormValid(form, today), [form, today]);
+  const isDirty = useMemo(
+    () => isHabitFormDirty(initialForm, form),
+    [initialForm, form],
+  );
+
+  const requestClose = useCallback(() => {
+    if (isSaving) return;
+    if (isDirty) {
+      setShowDiscardAlert(true);
+    } else {
+      onClose();
+    }
+  }, [isDirty, isSaving, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleBack = (ev: Event) => {
+      const event = ev as IonBackButtonEvent;
+      event.detail.register(MODAL_BACK_PRIORITY, () => {
+        if (showDiscardAlert) {
+          setShowDiscardAlert(false);
+          return;
+        }
+        requestClose();
+      });
+    };
+    document.addEventListener('ionBackButton', handleBack);
+    return () => document.removeEventListener('ionBackButton', handleBack);
+  }, [isOpen, showDiscardAlert, requestClose]);
+
+  const handleToggleDay = (day: WeekdayNumber) => {
+    setTouched((prev) => ({ ...prev, frequency: true }));
+    setForm((prev) => {
+      const exists = prev.daysOfWeek.includes(day);
+      const nextDays = exists
+        ? prev.daysOfWeek.filter((d) => d !== day)
+        : [...prev.daysOfWeek, day].sort((a, b) => a - b);
+      return { ...prev, daysOfWeek: nextDays };
+    });
+  };
+
+  const handleSubmit = async (event?: React.FormEvent) => {
+    if (event) event.preventDefault();
+    setTouched({ name: true, startDate: true, frequency: true });
+    if (!isValid || isSaving) return;
+
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await onSave(form, editingHabit?.id ?? null);
+      onClose();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Gagal menyimpan habit.';
+      setSaveError(message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <IonModal
+      isOpen={isOpen}
+      canDismiss={async (_data, role) => {
+        if (role === 'gesture' && isDirty) {
+          setShowDiscardAlert(true);
+          return false;
+        }
+        return true;
+      }}
+      onDidDismiss={() => {
+        if (!showDiscardAlert) {
+          onClose();
+        }
+      }}
+    >
+      <IonHeader className="ion-no-border">
+        <IonToolbar>
+          <IonButtons slot="start">
+            <IonButton type="button" onClick={requestClose} disabled={isSaving}>
+              Batal
+            </IonButton>
+          </IonButtons>
+          <IonTitle>{editingHabit ? 'Edit habit' : 'Habit baru'}</IonTitle>
+          <IonButtons slot="end">
+            <IonButton
+              type="button"
+              strong
+              color="primary"
+              disabled={!isValid || isSaving}
+              onClick={() => void handleSubmit()}
+            >
+              Simpan
+            </IonButton>
+          </IonButtons>
+        </IonToolbar>
+      </IonHeader>
+
+      <IonContent fullscreen>
+        <form
+          className="sw-form"
+          onSubmit={(e) => void handleSubmit(e)}
+          noValidate
+        >
+          {saveError && (
+            <div className="sw-form-banner-error" role="alert">
+              {saveError}
+            </div>
+          )}
+
+          {/* 1. Nama */}
+          <div className="sw-field">
+            <label htmlFor="habit-name" className="sw-label">
+              Nama <span className="sw-required" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="habit-name"
+              name="name"
+              type="text"
+              className={`sw-input${touched.name && errors.name ? ' is-invalid' : ''}`}
+              placeholder="Contoh: Baca 10 halaman"
+              value={form.name}
+              required
+              aria-invalid={touched.name && Boolean(errors.name)}
+              aria-describedby={touched.name && errors.name ? 'habit-name-error' : undefined}
+              onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+              onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+            />
+            {touched.name && errors.name && (
+              <span id="habit-name-error" className="sw-field-error" role="alert">
+                {errors.name}
+              </span>
+            )}
+          </div>
+
+          {/* 2. Ikon */}
+          <fieldset className="sw-fieldset">
+            <legend className="sw-label">
+              Ikon <span className="sw-required" aria-hidden="true">*</span>
+            </legend>
+            <div className="sw-icon-grid">
+              {HABIT_ICONS.map((opt) => {
+                const selected = form.icon === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    className={`sw-icon-choice${selected ? ' is-selected' : ''}`}
+                    aria-label={opt.label}
+                    aria-pressed={selected}
+                    title={opt.label}
+                    onClick={() => setForm((prev) => ({ ...prev, icon: opt.key }))}
+                  >
+                    <IonIcon icon={opt.icon} aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* 3. Warna */}
+          <fieldset className="sw-fieldset">
+            <legend className="sw-label">
+              Warna <span className="sw-required" aria-hidden="true">*</span>
+            </legend>
+            <div className="sw-color-row">
+              {HABIT_COLORS.map((opt) => {
+                const selected = form.color === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    className={`sw-color-swatch${selected ? ' is-selected' : ''}`}
+                    style={{ backgroundColor: opt.cssVar }}
+                    aria-label={opt.label}
+                    aria-pressed={selected}
+                    title={opt.label}
+                    onClick={() => setForm((prev) => ({ ...prev, color: opt.key }))}
+                  >
+                    {selected && (
+                      <IonIcon icon={checkmarkOutline} aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* 4. Frekuensi */}
+          <fieldset className="sw-fieldset">
+            <legend className="sw-label">
+              Frekuensi <span className="sw-required" aria-hidden="true">*</span>
+            </legend>
+            <div className="sw-freq-options">
+              {(
+                [
+                  { value: 'daily', label: 'Setiap hari' },
+                  { value: 'specific_days', label: 'Hari tertentu' },
+                  { value: 'times_per_week', label: 'X kali seminggu' },
+                ] as { value: FrequencyType; label: string }[]
+              ).map((opt) => {
+                const selected = form.frequencyType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`sw-chip${selected ? ' is-selected' : ''}`}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setTouched((prev) => ({ ...prev, frequency: true }));
+                      setForm((prev) => ({ ...prev, frequencyType: opt.value }));
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {form.frequencyType === 'specific_days' && (
+              <div className="sw-weekday-row" role="group" aria-label="Pilih hari">
+                {WEEKDAYS.map((day) => {
+                  const selected = form.daysOfWeek.includes(day.value);
+                  return (
+                    <button
+                      key={day.value}
+                      type="button"
+                      className={`sw-day-chip${selected ? ' is-selected' : ''}`}
+                      aria-label={day.fullLabel}
+                      aria-pressed={selected}
+                      onClick={() => handleToggleDay(day.value)}
+                    >
+                      {day.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {form.frequencyType === 'times_per_week' && (
+              <div className="sw-stepper">
+                <button
+                  type="button"
+                  className="sw-stepper-btn"
+                  aria-label="Kurangi target mingguan"
+                  disabled={form.timesPerWeek <= 1}
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      timesPerWeek: Math.max(1, prev.timesPerWeek - 1),
+                    }))
+                  }
+                >
+                  <IonIcon icon={removeOutline} aria-hidden="true" />
+                </button>
+                <span className="sw-stepper-value" aria-live="polite">
+                  {form.timesPerWeek} kali seminggu
+                </span>
+                <button
+                  type="button"
+                  className="sw-stepper-btn"
+                  aria-label="Tambah target mingguan"
+                  disabled={form.timesPerWeek >= 6}
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      timesPerWeek: Math.min(6, prev.timesPerWeek + 1),
+                    }))
+                  }
+                >
+                  <IonIcon icon={addOutline} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            {touched.frequency && errors.frequency && (
+              <span className="sw-field-error" role="alert">
+                {errors.frequency}
+              </span>
+            )}
+          </fieldset>
+
+          {/* 5. Tanggal mulai */}
+          <div className="sw-field">
+            <label htmlFor="habit-start-date" className="sw-label">
+              Tanggal mulai <span className="sw-required" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="habit-start-date"
+              name="startDate"
+              type="date"
+              max={today}
+              required
+              className={`sw-input${touched.startDate && errors.startDate ? ' is-invalid' : ''}`}
+              value={form.startDate}
+              aria-invalid={touched.startDate && Boolean(errors.startDate)}
+              aria-describedby={
+                touched.startDate && errors.startDate
+                  ? 'habit-start-date-error'
+                  : undefined
+              }
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, startDate: e.target.value }))
+              }
+              onBlur={() => setTouched((prev) => ({ ...prev, startDate: true }))}
+            />
+            {touched.startDate && errors.startDate && (
+              <span id="habit-start-date-error" className="sw-field-error" role="alert">
+                {errors.startDate}
+              </span>
+            )}
+          </div>
+
+          {/* 6. Pengingat */}
+          <div className="sw-field">
+            <div className="sw-label-row">
+              <label htmlFor="habit-reminder" className="sw-label">
+                Pengingat
+              </label>
+              {form.reminderTime && (
+                <button
+                  type="button"
+                  className="sw-link-btn"
+                  onClick={() => setForm((prev) => ({ ...prev, reminderTime: '' }))}
+                >
+                  Hapus jam
+                </button>
+              )}
+            </div>
+            <input
+              id="habit-reminder"
+              name="reminderTime"
+              type="time"
+              className="sw-input"
+              value={form.reminderTime}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, reminderTime: e.target.value }))
+              }
+            />
+            <span className="sw-caption">
+              Opsional. Notifikasi dijadwalkan pada tahap berikutnya.
+            </span>
+          </div>
+
+          {/* 7. Deskripsi */}
+          <div className="sw-field">
+            <label htmlFor="habit-description" className="sw-label">
+              Deskripsi
+            </label>
+            <textarea
+              id="habit-description"
+              name="description"
+              rows={3}
+              className="sw-input sw-textarea"
+              placeholder="Catatan singkat atau alasan kamu membangun habit ini"
+              value={form.description}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, description: e.target.value }))
+              }
+            />
+          </div>
+        </form>
+      </IonContent>
+
+      <IonAlert
+        isOpen={showDiscardAlert}
+        header="Buang perubahan?"
+        message="Perubahan yang belum disimpan akan hilang."
+        buttons={[
+          {
+            text: 'Lanjut edit',
+            role: 'cancel',
+            handler: () => setShowDiscardAlert(false),
+          },
+          {
+            text: 'Buang',
+            role: 'destructive',
+            handler: () => {
+              setShowDiscardAlert(false);
+              onClose();
+            },
+          },
+        ]}
+        onDidDismiss={() => setShowDiscardAlert(false)}
+      />
+    </IonModal>
+  );
+};
+
+export default HabitFormModal;

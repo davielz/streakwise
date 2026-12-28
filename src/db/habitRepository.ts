@@ -1,0 +1,276 @@
+import {
+  normalizeDaysOfWeek,
+  parseDaysOfWeek,
+  resolveFrequencyUpdateAction,
+  serializeDaysOfWeek,
+} from '../services/habitForm';
+import type {
+  FrequencyConfig,
+  FrequencyHistoryEntry,
+  FrequencyType,
+  HabitColorKey,
+  HabitFormInput,
+  HabitWithMeta,
+} from '../types/habit';
+import { getLocalDateTimeString, getTodayLocalDate } from '../utils/date';
+import { generateId, getDatabase, persistWebStore } from './sqlite';
+
+interface HabitRow {
+  id: string;
+  name: string;
+  icon: string;
+  color: HabitColorKey;
+  description: string | null;
+  start_date: string;
+  reminder_time: string | null;
+  created_at: string;
+  archived_at: string | null;
+  total_repetitions?: number;
+}
+
+interface FrequencyHistoryRow {
+  id: string;
+  habit_id: string;
+  effective_from: string;
+  frequency_type: FrequencyType;
+  days_of_week: string | null;
+  times_per_week: number | null;
+}
+
+function mapFrequencyRow(row: FrequencyHistoryRow): FrequencyHistoryEntry {
+  return {
+    id: row.id,
+    habitId: row.habit_id,
+    effectiveFrom: row.effective_from,
+    frequencyType: row.frequency_type,
+    daysOfWeek: parseDaysOfWeek(row.days_of_week),
+    timesPerWeek: row.times_per_week ?? 0,
+  };
+}
+
+function toFrequencyConfig(input: HabitFormInput): FrequencyConfig {
+  return {
+    frequencyType: input.frequencyType,
+    daysOfWeek:
+      input.frequencyType === 'specific_days'
+        ? normalizeDaysOfWeek(input.daysOfWeek)
+        : [],
+    timesPerWeek:
+      input.frequencyType === 'times_per_week' ? input.timesPerWeek : 0,
+  };
+}
+
+async function getFrequencyHistoryMap(
+  habitIds: readonly string[],
+): Promise<Map<string, FrequencyHistoryEntry[]>> {
+  const map = new Map<string, FrequencyHistoryEntry[]>();
+  if (habitIds.length === 0) return map;
+
+  const db = await getDatabase();
+  const placeholders = habitIds.map(() => '?').join(', ');
+  const result = await db.query(
+    `SELECT id, habit_id, effective_from, frequency_type, days_of_week, times_per_week
+     FROM frequency_history
+     WHERE habit_id IN (${placeholders})
+     ORDER BY effective_from ASC, id ASC`,
+    [...habitIds],
+  );
+
+  for (const raw of (result.values ?? []) as FrequencyHistoryRow[]) {
+    const entry = mapFrequencyRow(raw);
+    const list = map.get(entry.habitId) ?? [];
+    list.push(entry);
+    map.set(entry.habitId, list);
+  }
+
+  return map;
+}
+
+export const habitRepository = {
+  async getActiveHabits(): Promise<HabitWithMeta[]> {
+    const db = await getDatabase();
+    const result = await db.query(
+      `SELECT h.*,
+              (SELECT COUNT(*) FROM check_ins c WHERE c.habit_id = h.id) AS total_repetitions
+       FROM habits h
+       WHERE h.archived_at IS NULL
+       ORDER BY h.created_at ASC, h.id ASC`,
+    );
+
+    const rows = (result.values ?? []) as HabitRow[];
+    const freqMap = await getFrequencyHistoryMap(rows.map((r) => r.id));
+
+    return rows.map((row) => {
+      const history = freqMap.get(row.id) ?? [];
+      const latest = history[history.length - 1];
+      const currentFrequency: FrequencyConfig = latest
+        ? {
+            frequencyType: latest.frequencyType,
+            daysOfWeek: latest.daysOfWeek,
+            timesPerWeek: latest.timesPerWeek,
+          }
+        : {
+            frequencyType: 'daily',
+            daysOfWeek: [],
+            timesPerWeek: 0,
+          };
+
+      return {
+        id: row.id,
+        name: row.name,
+        icon: row.icon,
+        color: row.color,
+        description: row.description,
+        startDate: row.start_date,
+        reminderTime: row.reminder_time,
+        createdAt: row.created_at,
+        archivedAt: row.archived_at,
+        currentFrequency,
+        totalRepetitions: Number(row.total_repetitions ?? 0),
+      };
+    });
+  },
+
+  async createHabit(input: HabitFormInput): Promise<string> {
+    const db = await getDatabase();
+    const habitId = generateId('habit');
+    const freqId = generateId('freq');
+    const createdAt = getLocalDateTimeString();
+    const description = input.description.trim() || null;
+    const reminderTime = input.reminderTime.trim() || null;
+    const freq = toFrequencyConfig(input);
+
+    await db.run(
+      `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, created_at, archived_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      [
+        habitId,
+        input.name.trim(),
+        input.icon,
+        input.color,
+        description,
+        input.startDate,
+        reminderTime,
+        createdAt,
+      ],
+    );
+
+    await db.run(
+      `INSERT INTO frequency_history (id, habit_id, effective_from, frequency_type, days_of_week, times_per_week)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        freqId,
+        habitId,
+        input.startDate,
+        freq.frequencyType,
+        freq.frequencyType === 'specific_days'
+          ? serializeDaysOfWeek(freq.daysOfWeek)
+          : null,
+        freq.frequencyType === 'times_per_week' ? freq.timesPerWeek : null,
+      ],
+    );
+
+    await persistWebStore();
+    return habitId;
+  },
+
+  async updateHabit(id: string, input: HabitFormInput): Promise<void> {
+    const db = await getDatabase();
+    const today = getTodayLocalDate();
+    const description = input.description.trim() || null;
+    const reminderTime = input.reminderTime.trim() || null;
+    const nextFreq = toFrequencyConfig(input);
+
+    const existingResult = await db.query(
+      'SELECT start_date FROM habits WHERE id = ?',
+      [id],
+    );
+    const existingRow = existingResult.values?.[0] as
+      | { start_date: string }
+      | undefined;
+    if (!existingRow) {
+      throw new Error('Habit tidak ditemukan.');
+    }
+
+    await db.run(
+      `UPDATE habits
+       SET name = ?, icon = ?, color = ?, description = ?, start_date = ?, reminder_time = ?
+       WHERE id = ?`,
+      [
+        input.name.trim(),
+        input.icon,
+        input.color,
+        description,
+        input.startDate,
+        reminderTime,
+        id,
+      ],
+    );
+
+    const freqMap = await getFrequencyHistoryMap([id]);
+    const history = freqMap.get(id) ?? [];
+
+    // Jika start_date diubah, sesuaikan effective_from pada entri frekuensi pertama.
+    if (history.length > 0 && existingRow.start_date !== input.startDate) {
+      const earliest = history[0];
+      await db.run(
+        'UPDATE frequency_history SET effective_from = ? WHERE id = ?',
+        [input.startDate, earliest.id],
+      );
+      earliest.effectiveFrom = input.startDate;
+    }
+
+    const action = resolveFrequencyUpdateAction(history, nextFreq, today);
+    const daysSerialized =
+      nextFreq.frequencyType === 'specific_days'
+        ? serializeDaysOfWeek(nextFreq.daysOfWeek)
+        : null;
+    const timesValue =
+      nextFreq.frequencyType === 'times_per_week'
+        ? nextFreq.timesPerWeek
+        : null;
+
+    if (action.type === 'update') {
+      await db.run(
+        `UPDATE frequency_history
+         SET frequency_type = ?, days_of_week = ?, times_per_week = ?
+         WHERE id = ?`,
+        [nextFreq.frequencyType, daysSerialized, timesValue, action.entryId],
+      );
+    } else if (action.type === 'insert') {
+      await db.run(
+        `INSERT INTO frequency_history (id, habit_id, effective_from, frequency_type, days_of_week, times_per_week)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          generateId('freq'),
+          id,
+          action.effectiveFrom,
+          nextFreq.frequencyType,
+          daysSerialized,
+          timesValue,
+        ],
+      );
+    }
+
+    await persistWebStore();
+  },
+
+  async getSetting(key: string): Promise<string | null> {
+    const db = await getDatabase();
+    const result = await db.query('SELECT value FROM settings WHERE key = ?', [
+      key,
+    ]);
+    const row = result.values?.[0] as { value?: string } | undefined;
+    return row?.value ?? null;
+  },
+
+  async setSetting(key: string, value: string): Promise<void> {
+    const db = await getDatabase();
+    await db.run(
+      `INSERT INTO settings (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [key, value],
+    );
+    await persistWebStore();
+  },
+};

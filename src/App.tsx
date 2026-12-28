@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
@@ -34,6 +34,8 @@ import LoadingScreen from './components/LoadingScreen';
 import ArchivePage from './pages/ArchivePage';
 import SettingsPage from './pages/SettingsPage';
 import MilestonesPage from './pages/MilestonesPage';
+import { initDatabase } from './db/sqlite';
+import { useHabitStore } from './store/useHabitStore';
 
 setupIonicReact({ mode: 'md' });
 
@@ -42,34 +44,46 @@ const MIN_LOADING_MS = 1000;
 const AppShell: React.FC = () => {
   const { resolved } = useTheme();
   const [isReady, setIsReady] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const bootstrap = useCallback(async () => {
+    setDbError(null);
     const startedAt = Date.now();
 
+    try {
+      await initDatabase();
+      await useHabitStore.getState().loadHabits();
+
+      const elapsed = Date.now() - startedAt;
+      const remaining = Math.max(0, MIN_LOADING_MS - elapsed);
+      if (remaining > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, remaining));
+      }
+
+      setIsReady(true);
+    } catch (err) {
+      const detail =
+        err instanceof Error ? err.message : 'Terjadi kesalahan saat membuka database.';
+      setDbError(`Database gagal dibuka. ${detail}`);
+    }
+  }, []);
+
+  useEffect(() => {
     // Sembunyikan splash sistem setelah loading screen selesai dirender.
     const raf1 = requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        if (!cancelled && Capacitor.isNativePlatform()) {
+        if (Capacitor.isNativePlatform()) {
           void SplashScreen.hide().catch(() => {});
         }
       });
     });
 
-    const elapsed = Date.now() - startedAt;
-    const remaining = Math.max(0, MIN_LOADING_MS - elapsed);
-    const timer = window.setTimeout(() => {
-      if (!cancelled) {
-        setIsReady(true);
-      }
-    }, remaining);
+    void bootstrap();
 
     return () => {
-      cancelled = true;
       cancelAnimationFrame(raf1);
-      window.clearTimeout(timer);
     };
-  }, []);
+  }, [bootstrap]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -84,7 +98,14 @@ const AppShell: React.FC = () => {
 
   return (
     <>
-      {!isReady && <LoadingScreen />}
+      {!isReady && (
+        <LoadingScreen
+          error={dbError}
+          onRetry={() => {
+            void bootstrap();
+          }}
+        />
+      )}
       {isReady && (
         <IonReactRouter>
           <BackButtonHandler />
