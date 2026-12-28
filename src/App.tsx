@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import { Navigate, Route, Routes } from 'react-router-dom';
@@ -25,19 +27,67 @@ import '@ionic/react/css/palettes/dark.class.css';
 /* Tema Streakwise */
 import './theme/variables.css';
 
-import { ThemeProvider } from './components/ThemeContext';
+import { ThemeProvider, useTheme } from './components/ThemeContext';
 import AppTabs from './components/AppTabs';
+import BackButtonHandler from './components/BackButtonHandler';
+import LoadingScreen from './components/LoadingScreen';
 import ArchivePage from './pages/ArchivePage';
 import SettingsPage from './pages/SettingsPage';
 import MilestonesPage from './pages/MilestonesPage';
 
 setupIonicReact({ mode: 'md' });
 
-const App: React.FC = () => {
+const MIN_LOADING_MS = 1000;
+
+const AppShell: React.FC = () => {
+  const { resolved } = useTheme();
+  const [isReady, setIsReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const startedAt = Date.now();
+
+    // Sembunyikan splash sistem setelah loading screen selesai dirender.
+    const raf1 = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!cancelled && Capacitor.isNativePlatform()) {
+          void SplashScreen.hide().catch(() => {});
+        }
+      });
+    });
+
+    const elapsed = Date.now() - startedAt;
+    const remaining = Math.max(0, MIN_LOADING_MS - elapsed);
+    const timer = window.setTimeout(() => {
+      if (!cancelled) {
+        setIsReady(true);
+      }
+    }, remaining);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf1);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    // Saat loading screen (#17100E) aktif, ikon status bar selalu terang (style Dark).
+    const style = !isReady
+      ? SystemBarsStyle.Dark
+      : resolved === 'dark'
+        ? SystemBarsStyle.Dark
+        : SystemBarsStyle.Light;
+    void SystemBars.setStyle({ style }).catch(() => {});
+  }, [isReady, resolved]);
+
   return (
-    <IonApp>
-      <ThemeProvider>
+    <>
+      {!isReady && <LoadingScreen />}
+      {isReady && (
         <IonReactRouter>
+          <BackButtonHandler />
           <IonRouterOutlet>
             <Routes>
               <Route path="/tabs/*" element={<AppTabs />} />
@@ -49,6 +99,16 @@ const App: React.FC = () => {
             </Routes>
           </IonRouterOutlet>
         </IonReactRouter>
+      )}
+    </>
+  );
+};
+
+const App: React.FC = () => {
+  return (
+    <IonApp>
+      <ThemeProvider>
+        <AppShell />
       </ThemeProvider>
     </IonApp>
   );
