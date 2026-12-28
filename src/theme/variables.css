@@ -1,0 +1,260 @@
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Tipografi & spasi (PRD 11.1) */
+  --sw-text-title: 20px;
+  --sw-text-body: 16px;
+  --sw-text-caption: 13px;
+  --sw-space-1: 4px;
+  --sw-space-2: 8px;
+  --sw-space-3: 12px;
+  --sw-space-4: 16px;
+  --sw-space-6: 24px;
+  --sw-space-8: 32px;
+  --sw-radius-card: 16px;
+  --sw-touch-min: 48px;
+
+  /* Palet habit (8 warna, PRD 11.1) */
+  --sw-habit-red: #EF4444;
+  --sw-habit-orange: #F97316;
+  --sw-habit-yellow: #EAB308;
+  --sw-habit-green: #22C55E;
+  --sw-habit-teal: #14B8A6;
+  --sw-habit-blue: #3B82F6;
+  --sw-habit-purple: #A855F7;
+  --sw-habit-pink: #EC4899;
+
+  /* Tema Terang (PRD 11.1) */
+  --sw-bg: #FFFFFF;
+  --sw-card: #F6F3F1;
+  --sw-text: #17100E;
+  --sw-text-muted: #5C4F4A;
+  --sw-primary: #F97316;
+  --sw-primary-contrast: #17100E;
+  --sw-highlight: #C2410C;
+  --sw-accent: #0F9D8A;
+  --sw-border: #E5DCD7;
+  --sw-brand-surface: #17100E;
+
+  /* Pemetaan variabel tema Ionic */
+  --ion-background-color: var(--sw-bg);
+  --ion-background-color-rgb: 255, 255, 255;
+  --ion-text-color: var(--sw-text);
+  --ion-text-color-rgb: 23, 16, 14;
+
+  --ion-color-primary: #F97316;
+  --ion-color-primary-rgb: 249, 115, 22;
+  --ion-color-primary-contrast: #17100E;
+  --ion-color-primary-contrast-rgb: 23, 16, 14;
+  --ion-color-primary-shade: #db6513;
+  --ion-color-primary-tint: #fa812d;
+
+  --ion-color-secondary: #0F9D8A;
+  --ion-color-secondary-rgb: 15, 157, 138;
+  --ion-color-secondary-contrast: #FFFFFF;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade: #0d8a79;
+  --ion-color-secondary-tint: #27a796;
+
+  --ion-card-background: var(--sw-card);
+  --ion-item-background: var(--sw-bg);
+  --ion-toolbar-background: var(--sw-bg);
+  --ion-toolbar-color: var(--sw-text);
+  --ion-toolbar-border-color: var(--sw-border);
+  --ion-tab-bar-background: var(--sw-bg);
+  --ion-tab-bar-border-color: var(--sw-border);
+  --ion-tab-bar-color: var(--sw-text-muted);
+  --ion-tab-bar-color-selected: var(--sw-primary);
+
+  --ion-font-family: system-ui, -apple-system, 'Roboto', 'Segoe UI', sans-serif;
+
+  /* Scrollbar & kontrol native */
+  --sw-scrollbar-track: var(--sw-card);
+  --sw-scrollbar-thumb: var(--sw-text-muted);
+  accent-color: var(--sw-primary);
+  scrollbar-color: var(--sw-scrollbar-thumb) var(--sw-scrollbar-track);
+}
+
+/* Tema Gelap berbasis class Ionic (PRD 11.1) */
+.ion-palette-dark {
+  --sw-bg: #17100E;
+  --sw-card: #241A16;
+  --sw-text: #F8F1EC;
+  --sw-text-muted: #C2B4AE;
+  --sw-primary: #F97316;
+  --sw-primary-contrast: #17100E;
+  --sw-highlight: #FDE047;
+  --sw-accent: #2DD4BF;
+  --sw-border: #382B26;
+
+  --ion-background-color: var(--sw-bg);
+  --ion-background-color-rgb: 23, 16, 14;
+  --ion-text-color: var(--sw-text);
+  --ion-text-color-rgb: 248, 241, 236;
+
+  --ion-color-secondary: #2DD4BF;
+  --ion-color-secondary-rgb: 45, 212, 191;
+  --ion-color-secondary-contrast: #17100E;
+  --ion-color-secondary-contrast-rgb: 23, 16, 14;
+  --ion-color-secondary-shade: #28bba8;
+  --ion-color-secondary-tint: #42d8c5;
+
+  --ion-card-background: var(--sw-card);
+  --ion-item-background: var(--sw-bg);
+  --ion-toolbar-background: var(--sw-bg);
+  --ion-toolbar-color: var(--sw-text);
+  --ion-toolbar-border-color: var(--sw-border);
+  --ion-tab-bar-background: var(--sw-bg);
+  --ion-tab-bar-border-color: var(--sw-border);
+  --ion-tab-bar-color: var(--sw-text-muted);
+  --ion-tab-bar-color-selected: var(--sw-primary);
+
+  --sw-scrollbar-track: var(--sw-card);
+  --sw-scrollbar-thumb: #8A7A73;
+  scrollbar-color: var(--sw-scrollbar-thumb) var(--sw-scrollbar-track);
+}
+
+/* Dasar tipografi & layout */
+body {
+  font-size: var(--sw-text-body);
+  background: var(--sw-bg);
+  color: var(--sw-text);
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+/* Edge-to-edge & area sentuh */
+ion-header {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-inline-start: env(safe-area-inset-left, 0px);
+  padding-inline-end: env(safe-area-inset-right, 0px);
+  background: var(--sw-bg);
+}
+
+ion-toolbar {
+  --min-height: 56px;
+}
+
+ion-tab-bar {
+  min-height: 60px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-inline-start: env(safe-area-inset-left, 0px);
+  padding-inline-end: env(safe-area-inset-right, 0px);
+  border-top: 1px solid var(--sw-border);
+}
+
+ion-tab-button {
+  min-height: var(--sw-touch-min);
+  min-width: var(--sw-touch-min);
+  --padding-top: var(--sw-space-1);
+  --padding-bottom: var(--sw-space-1);
+  font-size: var(--sw-text-caption);
+}
+
+.sw-icon-btn {
+  min-width: var(--sw-touch-min);
+  min-height: var(--sw-touch-min);
+  --padding-start: var(--sw-space-2);
+  --padding-end: var(--sw-space-2);
+}
+
+/* Header brand */
+.sw-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sw-space-2);
+  padding-inline-start: var(--sw-space-2);
+}
+
+.sw-brand-logo {
+  width: 28px;
+  height: 28px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.sw-brand-name {
+  font-size: var(--sw-text-title);
+  font-weight: 700;
+  color: var(--sw-text);
+  letter-spacing: -0.01em;
+}
+
+/* Card & placeholder */
+.sw-card {
+  background: var(--sw-card);
+  border-radius: var(--sw-radius-card);
+  padding: var(--sw-space-4);
+  margin: var(--sw-space-4);
+  color: var(--sw-text);
+}
+
+.sw-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 60%;
+  padding: var(--sw-space-8) var(--sw-space-4);
+  gap: var(--sw-space-3);
+}
+
+.sw-empty-icon {
+  font-size: 56px;
+  color: var(--sw-primary);
+}
+
+.sw-empty-title {
+  margin: 0;
+  font-size: var(--sw-text-title);
+  font-weight: 600;
+  color: var(--sw-text);
+}
+
+.sw-empty-subtitle {
+  margin: 0;
+  font-size: var(--sw-text-body);
+  color: var(--sw-text-muted);
+}
+
+.sw-caption {
+  font-size: var(--sw-text-caption);
+  color: var(--sw-text-muted);
+}
+
+.sw-settings-section-title {
+  margin: var(--sw-space-4) var(--sw-space-4) var(--sw-space-2);
+  font-size: var(--sw-text-caption);
+  font-weight: 600;
+  color: var(--sw-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sw-settings-version {
+  margin-top: var(--sw-space-8);
+  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-6) + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  font-size: var(--sw-text-caption);
+  color: var(--sw-text-muted);
+}
+
+.sw-page-pad {
+  padding: var(--sw-space-4);
+}
