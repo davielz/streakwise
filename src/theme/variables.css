@@ -724,6 +724,148 @@ ion-tab-button {
   color: var(--sw-text-muted);
 }
 
+/* Halaman Progres (PRD 9, 11.7) */
+.sw-progress-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-4);
+  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-8) + env(safe-area-inset-bottom, 0px));
+}
+
+.sw-progress-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sw-space-2);
+}
+
+.sw-progress-summary-grid .sw-stat-box {
+  padding: var(--sw-space-3) var(--sw-space-2);
+  align-items: center;
+  text-align: center;
+}
+
+.sw-progress-summary-grid .sw-stat-value {
+  font-size: 20px;
+}
+
+.sw-progress-summary-grid .sw-stat-label {
+  font-size: 11px;
+}
+
+.sw-chart-wrap {
+  padding: var(--sw-space-3) var(--sw-space-2) var(--sw-space-2);
+}
+
+.sw-heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sw-space-1);
+  margin-top: var(--sw-space-2);
+}
+
+.sw-legend-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.sw-legend-lvl-0 {
+  background: var(--sw-heatmap-empty);
+}
+
+.sw-legend-lvl-1 {
+  background: color-mix(in oklab, var(--sw-primary) 28%, var(--sw-heatmap-empty));
+}
+
+.sw-legend-lvl-2 {
+  background: color-mix(in oklab, var(--sw-primary) 52%, var(--sw-heatmap-empty));
+}
+
+.sw-legend-lvl-3 {
+  background: color-mix(in oklab, var(--sw-primary) 76%, var(--sw-heatmap-empty));
+}
+
+.sw-legend-lvl-4 {
+  background: var(--sw-primary);
+}
+
+.sw-ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-3);
+}
+
+.sw-ranking-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-2);
+}
+
+.sw-ranking-pos {
+  width: 20px;
+  font-size: var(--sw-text-caption);
+  font-weight: 700;
+  color: var(--sw-text-muted);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.sw-ranking-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.sw-ranking-info {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-1);
+}
+
+.sw-ranking-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sw-space-2);
+}
+
+.sw-ranking-name {
+  font-size: var(--sw-text-caption);
+  font-weight: 600;
+  color: var(--sw-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sw-ranking-pct {
+  font-size: var(--sw-text-caption);
+  font-weight: 700;
+  color: var(--sw-text);
+  flex-shrink: 0;
+}
+
+.sw-recent-milestones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-3);
+}
+
+.sw-recent-milestone-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-3);
+}
+
 .sw-habit-card.is-dimmed {
   opacity: 0.56;
 }
