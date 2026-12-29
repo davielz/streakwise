@@ -14,6 +14,8 @@ interface HabitHeatmapProps {
   checkIns: readonly string[];
   colorCssVar: string;
   scrollTrigger?: number;
+  pulseDate?: string | null;
+  pulseKey?: number;
 }
 
 const FIXED_DAY_LABELS = ['Sen', '', 'Rab', '', 'Jum', '', 'Min'] as const;
@@ -36,6 +38,8 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
   checkIns,
   colorCssVar,
   scrollTrigger = 0,
+  pulseDate = null,
+  pulseKey = 0,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [selectedCell, setSelectedCell] = useState<{
@@ -95,20 +99,23 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
           aria-label="Heatmap konsistensi habit 6 bulan terakhir"
         >
           {grid.cells.map((cell) => {
-            const fill =
-              cell.state === 'checked'
-                ? colorCssVar
-                : 'var(--sw-heatmap-empty)';
+            const isChecked = cell.state === 'checked';
+            const fill = isChecked
+              ? colorCssVar
+              : 'var(--sw-heatmap-empty)';
+            const isPulsing =
+              isChecked && pulseKey > 0 && pulseDate === cell.date;
 
             return (
               <rect
-                key={cell.date}
+                key={isPulsing ? `${cell.date}-${pulseKey}` : cell.date}
                 x={cell.col * step}
                 y={cell.row * step}
                 width={cellSize}
                 height={cellSize}
                 rx={1}
                 fill={fill}
+                className={isPulsing ? 'sw-heatmap-cell-pulse' : undefined}
               />
             );
           })}

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { IonButton, IonContent, IonIcon, IonPage, IonToggle } from '@ionic/react';
+import { IonButton, IonContent, IonIcon, IonPage, IonToast, IonToggle } from '@ionic/react';
 import { checkmarkCircleOutline } from 'ionicons/icons';
 import AppHeader from '../components/AppHeader';
 import HabitCard from '../components/HabitCard';
@@ -31,6 +31,7 @@ const HabitsPage: React.FC = () => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitWithMeta | null>(null);
   const [overviewHabitId, setOverviewHabitId] = useState<string | null>(null);
+  const [toastError, setToastError] = useState<string | null>(null);
 
   const overviewHabit = useMemo(
     () => habits.find((h) => h.id === overviewHabitId) ?? null,
@@ -80,7 +81,9 @@ const HabitsPage: React.FC = () => {
   };
 
   const handleToggleCheck = (habit: HabitWithMeta) => {
-    void toggleCheckIn(habit.id, selectedDate);
+    void toggleCheckIn(habit.id, selectedDate).catch(() => {
+      setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+    });
   };
 
   return (
@@ -133,6 +136,7 @@ const HabitsPage: React.FC = () => {
                     key={habit.id}
                     habit={habit}
                     today={today}
+                    selectedDate={selectedDate}
                     showHeatmap={showCardHeatmap}
                     checked={isChecked}
                     isDimmed={isDimmed}
@@ -153,7 +157,9 @@ const HabitsPage: React.FC = () => {
           onClose={() => setOverviewHabitId(null)}
           onEdit={openEditForm}
           onToggleDate={(habitId, date) => {
-            void toggleCheckIn(habitId, date);
+            void toggleCheckIn(habitId, date).catch(() => {
+              setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+            });
           }}
           onSnooze={snoozeHabit}
           onEndSnooze={endSnooze}
@@ -168,6 +174,14 @@ const HabitsPage: React.FC = () => {
             setEditingHabit(null);
           }}
           onSave={handleSave}
+        />
+
+        <IonToast
+          isOpen={toastError !== null}
+          message={toastError ?? ''}
+          duration={2600}
+          color="danger"
+          onDidDismiss={() => setToastError(null)}
         />
       </IonContent>
     </IonPage>

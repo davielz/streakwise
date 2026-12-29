@@ -350,6 +350,10 @@ ion-tab-button {
   display: block;
 }
 
+.sw-heatmap-card {
+  overflow: visible;
+}
+
 .sw-heatmap-card-wrap {
   width: 100%;
 }
@@ -1117,7 +1121,17 @@ ion-tab-button {
   flex-shrink: 0;
 }
 
+.sw-habit-check-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .sw-habit-check-btn {
+  position: relative;
+  z-index: 1;
   width: var(--sw-touch-min);
   height: var(--sw-touch-min);
   border-radius: 50%;
@@ -1127,18 +1141,155 @@ ion-tab-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
   flex-shrink: 0;
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .sw-habit-check-btn.is-checked {
   color: #17100E;
 }
 
+.sw-habit-check-btn.is-popping {
+  animation: sw-check-pop 400ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
 .sw-habit-check-btn:disabled {
   opacity: 0.7;
   cursor: default;
+}
+
+.sw-check-svg {
+  display: block;
+}
+
+.sw-check-svg path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.sw-check-svg.is-drawing path {
+  animation: sw-check-draw 300ms 100ms ease-out both;
+}
+
+.sw-check-sparks {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sw-spark {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0;
+  animation: sw-spark-burst 450ms 100ms ease-out both;
+}
+
+.sw-habit-mountain {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sw-habit-mountain.is-hopping {
+  animation: sw-mountain-hop 300ms ease-out;
+}
+
+.sw-habit-reps-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-heatmap-cell-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sw-cell-pulse 400ms 150ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+/* Utilitas bar progres berbasis transform scaleX (PRD 12.2) */
+.sw-bar-scale {
+  transform-origin: left center;
+  transition: transform 350ms ease-out;
+}
+
+@keyframes sw-check-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.18);
+  }
+  70% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes sw-check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sw-spark-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--sw-spark-dx), var(--sw-spark-dy)) scale(0.25);
+  }
+}
+
+@keyframes sw-mountain-hop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-4px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sw-cell-pulse {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.38);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .sw-check-sparks {
+    display: none !important;
+  }
 }
 
 /* Habit Form Modal (PRD 6, 11.5) */

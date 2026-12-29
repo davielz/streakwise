@@ -37,6 +37,7 @@ interface HabitStoreState {
 }
 
 const initialToday = getTodayLocalDate();
+const toggleQueues = new Map<string, Promise<boolean>>();
 
 export const useHabitStore = create<HabitStoreState>((set, get) => ({
   habits: [],
@@ -163,11 +164,11 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   },
 
   async toggleCheckIn(habitId, date) {
-    const prevHabits = get().habits;
-
+    const queueKey = `${habitId}:${date}`;
     let optimisticChecked = false;
-    set({
-      habits: prevHabits.map((h) => {
+
+    set((state) => ({
+      habits: state.habits.map((h) => {
         if (h.id !== habitId) return h;
         const alreadyChecked = h.checkIns.includes(date);
         optimisticChecked = !alreadyChecked;
@@ -180,17 +181,33 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
           totalRepetitions: nextCheckIns.length,
         };
       }),
-    });
+    }));
+
+    const prevTask = toggleQueues.get(queueKey) ?? Promise.resolve(false);
+    const nextTask = prevTask
+      .catch(() => false)
+      .then(async () => {
+        try {
+          const actualChecked = await habitRepository.toggleCheckIn(habitId, date);
+          return actualChecked;
+        } catch (err) {
+          await get().loadHabits().catch(() => {});
+          throw err;
+        }
+      });
+
+    toggleQueues.set(queueKey, nextTask);
 
     try {
-      const actualChecked = await habitRepository.toggleCheckIn(habitId, date);
-      if (actualChecked !== optimisticChecked) {
+      const actualChecked = await nextTask;
+      if (toggleQueues.get(queueKey) === nextTask && actualChecked !== optimisticChecked) {
         await get().loadHabits();
       }
       return actualChecked;
-    } catch (err) {
-      set({ habits: prevHabits });
-      throw err;
+    } finally {
+      if (toggleQueues.get(queueKey) === nextTask) {
+        toggleQueues.delete(queueKey);
+      }
     }
   },
 
