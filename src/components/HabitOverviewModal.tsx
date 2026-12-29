@@ -14,13 +14,13 @@ import {
 } from '@ionic/react';
 import {
   archiveOutline,
-  calendarOutline,
   closeOutline,
   createOutline,
   ellipseOutline,
   ellipsisVertical,
   flameOutline,
   pauseCircleOutline,
+  pencilOutline,
   shareSocialOutline,
   trophyOutline,
 } from 'ionicons/icons';
@@ -223,21 +223,21 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
 
           {/* Heatmap detail (PRD 5.2 & 11.4) */}
           <section className="sw-overview-section">
-            <div className="sw-overview-heatmap-bar">
-              <button
-                type="button"
-                className="sw-edit-dates-btn"
-                onClick={() => setIsEditDatesOpen(true)}
-              >
-                <IonIcon icon={calendarOutline} aria-hidden="true" />
-                <span>Edit tanggal</span>
-              </button>
-              <span className="sw-overview-reps-count">
-                {stats.totalRepetitions} repetisi
-              </span>
-            </div>
+            <div className="sw-card-surface sw-heatmap-card">
+              <div className="sw-overview-heatmap-bar">
+                <button
+                  type="button"
+                  className="sw-edit-dates-btn"
+                  onClick={() => setIsEditDatesOpen(true)}
+                >
+                  <IonIcon icon={pencilOutline} aria-hidden="true" />
+                  <span>Edit</span>
+                </button>
+                <span className="sw-overview-reps-count">
+                  {stats.totalRepetitions} repetisi
+                </span>
+              </div>
 
-            <div className="sw-card-surface">
               <HabitHeatmap
                 variant="detail"
                 startDate={habit.startDate}

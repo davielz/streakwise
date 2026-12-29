@@ -74,12 +74,16 @@ const HabitCard: React.FC<HabitCardProps> = ({
               ? { backgroundColor: colorOption.cssVar, borderColor: colorOption.cssVar }
               : { borderColor: colorOption.cssVar, color: colorOption.cssVar }
           }
-          aria-label={checked ? `Batalkan ${habit.name}` : `Tandai ${habit.name} selesai`}
+          aria-label={
+            checked
+              ? `Batalkan selesai: ${habit.name}`
+              : `Tandai selesai: ${habit.name}`
+          }
           aria-pressed={checked}
           disabled={!onToggleCheck}
           onClick={() => onToggleCheck?.(habit)}
         >
-          <IonIcon icon={checkmarkOutline} aria-hidden="true" />
+          {checked && <IonIcon icon={checkmarkOutline} aria-hidden="true" />}
         </button>
       </div>
 

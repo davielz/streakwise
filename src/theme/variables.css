@@ -246,7 +246,7 @@ ion-tab-button {
 
 .sw-settings-version {
   margin-top: var(--sw-space-8);
-  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-6) + env(safe-area-inset-bottom, 0px));
+  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-6) + var(--ion-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
   text-align: center;
   font-size: var(--sw-text-caption);
   color: var(--sw-text-muted);
@@ -370,7 +370,7 @@ ion-tab-button {
   display: flex;
   flex-direction: column;
   gap: var(--sw-space-4);
-  padding: var(--sw-space-3) var(--sw-space-4) calc(var(--sw-space-8) + env(safe-area-inset-bottom, 0px));
+  padding: var(--sw-space-3) var(--sw-space-4) calc(var(--sw-space-6) + var(--ion-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
 }
 
 .sw-overview-hero {
@@ -421,15 +421,21 @@ ion-tab-button {
   gap: var(--sw-space-2);
 }
 
+.sw-heatmap-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-3);
+}
+
 .sw-edit-dates-btn {
   display: inline-flex;
   align-items: center;
-  gap: var(--sw-space-1);
+  gap: 6px;
   min-height: var(--sw-touch-min);
-  padding: var(--sw-space-1) var(--sw-space-3);
-  border-radius: 10px;
-  border: 1px solid var(--sw-border);
-  background: var(--sw-card);
+  padding: 0 var(--sw-space-4);
+  border-radius: 24px;
+  border: 0;
+  background: var(--sw-heatmap-empty);
   color: var(--sw-text);
   font: inherit;
   font-size: var(--sw-text-caption);
@@ -513,7 +519,7 @@ ion-tab-button {
   display: flex;
   flex-direction: column;
   gap: var(--sw-space-3);
-  padding: var(--sw-space-4);
+  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-6) + var(--ion-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
 }
 
 .sw-month-nav {
@@ -594,7 +600,7 @@ ion-tab-button {
   display: flex;
   flex-direction: column;
   gap: var(--sw-space-4);
-  padding: var(--sw-space-4);
+  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-6) + var(--ion-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
 }
 
 .sw-snooze-options {
@@ -733,7 +739,7 @@ ion-tab-button {
   display: flex;
   flex-direction: column;
   gap: var(--sw-space-4);
-  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-8) + env(safe-area-inset-bottom, 0px));
+  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-6) + var(--ion-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
 }
 
 .sw-progress-summary-grid {
@@ -1053,7 +1059,7 @@ ion-tab-button {
   display: flex;
   flex-direction: column;
   gap: var(--sw-space-4);
-  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-8) + env(safe-area-inset-bottom, 0px));
+  padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-6) + var(--ion-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
 }
 
 .sw-form-banner-error {
