@@ -4,7 +4,12 @@ import { syncHabitNotifications } from '../services/notifications';
 import { resolveSelectedDateAfterRollover } from '../services/schedule';
 import type { BackupDatabaseTables } from '../services/backup';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
-import { getLast7Days, getTodayLocalDate } from '../utils/date';
+import {
+  buildSilentCelebrationRows,
+  findNewCelebrations,
+  type CelebrationItem,
+} from '../services/celebrations';
+import { getLast7Days, getLocalDateTimeString, getTodayLocalDate } from '../utils/date';
 
 const SHOW_CARD_HEATMAP_KEY = 'show_card_heatmap';
 const NOTIFICATIONS_ENABLED_KEY = 'notifications_enabled';
@@ -18,6 +23,9 @@ interface HabitStoreState {
   notificationsEnabled: boolean;
   isLoaded: boolean;
   error: string | null;
+  celebrationItems: CelebrationItem[];
+  dismissCelebration: () => void;
+  checkAndCelebrateHabit: (habitId: string) => Promise<void>;
   loadHabits: () => Promise<void>;
   loadArchivedHabits: () => Promise<void>;
   setSelectedDate: (date: string) => void;
@@ -27,7 +35,11 @@ interface HabitStoreState {
   syncToday: () => void;
   createHabit: (input: HabitFormInput) => Promise<string>;
   updateHabit: (id: string, input: HabitFormInput) => Promise<void>;
-  toggleCheckIn: (habitId: string, date: string) => Promise<boolean>;
+  toggleCheckIn: (
+    habitId: string,
+    date: string,
+    options?: { checkCelebrations?: boolean },
+  ) => Promise<boolean>;
   snoozeHabit: (habitId: string, startDate: string, endDate: string) => Promise<void>;
   endSnooze: (habitId: string) => Promise<void>;
   archiveHabit: (habitId: string) => Promise<void>;
@@ -48,6 +60,32 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   notificationsEnabled: true,
   isLoaded: false,
   error: null,
+  celebrationItems: [],
+
+  dismissCelebration() {
+    set({ celebrationItems: [] });
+  },
+
+  async checkAndCelebrateHabit(habitId) {
+    const habit = get().habits.find((h) => h.id === habitId);
+    if (!habit) return;
+    const today = get().today;
+    const celebratedKeys = await habitRepository.getCelebratedBadgeKeys(habitId);
+    const newItems = findNewCelebrations({ habit, today, celebratedKeys });
+    if (newItems.length === 0) return;
+
+    const timestamp = getLocalDateTimeString();
+    await habitRepository.recordBadgeCelebrations(
+      newItems.map((item) => ({
+        habit_id: item.habitId,
+        badge_key: item.badgeId,
+        celebrated_at: timestamp,
+      })),
+    );
+    set((state) => ({
+      celebrationItems: [...state.celebrationItems, ...newItems],
+    }));
+  },
 
   async loadHabits() {
     try {
@@ -159,11 +197,17 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   async updateHabit(id, input) {
     await habitRepository.updateHabit(id, input);
     await get().loadHabits();
+    const updated = get().habits.find((h) => h.id === id);
+    if (updated) {
+      await habitRepository.recordBadgeCelebrations(
+        buildSilentCelebrationRows([updated], get().today, getLocalDateTimeString()),
+      );
+    }
     const hasReminder = Boolean(input.reminderTime.trim());
     void get().syncNotifications(hasReminder && get().notificationsEnabled);
   },
 
-  async toggleCheckIn(habitId, date) {
+  async toggleCheckIn(habitId, date, options) {
     const queueKey = `${habitId}:${date}`;
     let optimisticChecked = false;
 
@@ -203,6 +247,9 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       if (toggleQueues.get(queueKey) === nextTask && actualChecked !== optimisticChecked) {
         await get().loadHabits();
       }
+      if (actualChecked && options?.checkCelebrations) {
+        void get().checkAndCelebrateHabit(habitId).catch(() => {});
+      }
       return actualChecked;
     } finally {
       if (toggleQueues.get(queueKey) === nextTask) {
@@ -214,12 +261,24 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   async snoozeHabit(habitId, startDate, endDate) {
     await habitRepository.snoozeHabit(habitId, startDate, endDate);
     await get().loadHabits();
+    const updated = get().habits.find((h) => h.id === habitId);
+    if (updated) {
+      await habitRepository.recordBadgeCelebrations(
+        buildSilentCelebrationRows([updated], get().today, getLocalDateTimeString()),
+      );
+    }
     void get().syncNotifications(false);
   },
 
   async endSnooze(habitId) {
     await habitRepository.endSnooze(habitId, get().today);
     await get().loadHabits();
+    const updated = get().habits.find((h) => h.id === habitId);
+    if (updated) {
+      await habitRepository.recordBadgeCelebrations(
+        buildSilentCelebrationRows([updated], get().today, getLocalDateTimeString()),
+      );
+    }
     void get().syncNotifications(false);
   },
 
@@ -232,6 +291,12 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   async restoreHabit(habitId) {
     await habitRepository.restoreHabit(habitId, get().today);
     await get().loadHabits();
+    const restored = get().habits.find((h) => h.id === habitId);
+    if (restored) {
+      await habitRepository.recordBadgeCelebrations(
+        buildSilentCelebrationRows([restored], get().today, getLocalDateTimeString()),
+      );
+    }
     void get().syncNotifications(false);
   },
 
@@ -243,6 +308,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
 
   async replaceAllData(data) {
     await habitRepository.replaceAllData(data);
+    await habitRepository.recordAllAchievedBadgesSilently(get().today);
     await get().loadHabits();
     void get().syncNotifications(false);
   },

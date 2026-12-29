@@ -1,5 +1,5 @@
 export const DATABASE_NAME = 'streakwise';
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export interface SchemaMigration {
   version: number;
@@ -8,7 +8,7 @@ export interface SchemaMigration {
 
 /**
  * Daftar migrasi skema berurutan berdasarkan nomor versi.
- * Acuan: PRD bagian 12 (Model Data).
+ * Acuan: PRD bagian 13 & 13.1 (Model Data & Migrasi).
  */
 export const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [
   {
@@ -64,6 +64,18 @@ export const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [
         ON pauses(habit_id);
       CREATE INDEX IF NOT EXISTS idx_frequency_history_habit_effective
         ON frequency_history(habit_id, effective_from);
+    `,
+  },
+  {
+    version: 2,
+    statements: `
+      CREATE TABLE IF NOT EXISTS badge_celebrations (
+        habit_id TEXT NOT NULL,
+        badge_key TEXT NOT NULL,
+        celebrated_at TEXT NOT NULL,
+        PRIMARY KEY (habit_id, badge_key),
+        FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE
+      );
     `,
   },
 ];

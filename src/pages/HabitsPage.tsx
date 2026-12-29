@@ -26,6 +26,8 @@ const HabitsPage: React.FC = () => {
   const createHabit = useHabitStore((s) => s.createHabit);
   const updateHabit = useHabitStore((s) => s.updateHabit);
   const toggleCheckIn = useHabitStore((s) => s.toggleCheckIn);
+  const checkAndCelebrateHabit = useHabitStore((s) => s.checkAndCelebrateHabit);
+  const celebrationCount = useHabitStore((s) => s.celebrationItems.length);
   const snoozeHabit = useHabitStore((s) => s.snoozeHabit);
   const endSnooze = useHabitStore((s) => s.endSnooze);
   const archiveHabit = useHabitStore((s) => s.archiveHabit);
@@ -88,7 +90,9 @@ const HabitsPage: React.FC = () => {
   };
 
   const handleToggleCheck = (habit: HabitWithMeta) => {
-    void toggleCheckIn(habit.id, selectedDate).catch(() => {
+    void toggleCheckIn(habit.id, selectedDate, {
+      checkCelebrations: true,
+    }).catch(() => {
       setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
     });
   };
@@ -130,7 +134,10 @@ const HabitsPage: React.FC = () => {
               </IonToggle>
             </div>
 
-            <DailyMountainCard summary={dailySummary} />
+            <DailyMountainCard
+              summary={dailySummary}
+              holdSunRise={celebrationCount > 0}
+            />
 
             {visibleItems.length === 0 ? (
               <div className="sw-empty-state">
@@ -169,6 +176,9 @@ const HabitsPage: React.FC = () => {
             void toggleCheckIn(habitId, date).catch(() => {
               setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
             });
+          }}
+          onEditDatesDone={(habitId) => {
+            void checkAndCelebrateHabit(habitId).catch(() => {});
           }}
           onSnooze={snoozeHabit}
           onEndSnooze={endSnooze}

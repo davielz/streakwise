@@ -3,17 +3,22 @@ import type { DailySummary } from '../services/progress';
 
 interface DailyMountainCardProps {
   summary: DailySummary;
+  holdSunRise?: boolean;
 }
 
 const MOUNTAIN_PATH = 'M0 110 L80 45 L120 70 L210 12 L320 110 Z';
 
-const DailyMountainCard: React.FC<DailyMountainCardProps> = ({ summary }) => {
+const DailyMountainCard: React.FC<DailyMountainCardProps> = ({
+  summary,
+  holdSunRise = false,
+}) => {
   const clipId = useId();
   const translateY = (1 - summary.ratio) * 110;
+  const showSun = summary.isAllDone && !holdSunRise;
 
   return (
     <section
-      className={`sw-hero-card${summary.isAllDone ? ' is-done' : ''}`}
+      className={`sw-hero-card${showSun ? ' is-done' : ''}`}
       aria-label="Ringkasan progres harian"
     >
       <div className="sw-hero-header">

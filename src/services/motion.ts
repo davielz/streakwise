@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -43,6 +43,15 @@ export function useReducedMotion(): boolean {
 export function triggerLightHaptic(): void {
   if (!Capacitor.isNativePlatform()) return;
   void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+}
+
+/**
+ * Getaran sukses satu kali untuk perayaan badge (PRD 8.3 & 12.2).
+ * Tetap berjalan saat reduced-motion aktif; kegagalan diabaikan tanpa pesan.
+ */
+export function triggerSuccessHaptic(): void {
+  if (!Capacitor.isNativePlatform()) return;
+  void Haptics.notification({ type: NotificationType.Success }).catch(() => {});
 }
 
 /**
