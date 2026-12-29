@@ -74,6 +74,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [isEditDatesOpen, setIsEditDatesOpen] = useState(false);
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
+  const [heatmapScrollTrigger, setHeatmapScrollTrigger] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const menuBtnRef = useRef<HTMLIonButtonElement | null>(null);
 
@@ -149,6 +150,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
       isOpen={isOpen}
       initialBreakpoint={1}
       breakpoints={[0, 1]}
+      onDidPresent={() => setHeatmapScrollTrigger((n) => n + 1)}
       onDidDismiss={onClose}
     >
       <IonHeader className="ion-no-border">
@@ -244,6 +246,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                 today={today}
                 checkIns={habit.checkIns}
                 colorCssVar={colorOption.cssVar}
+                scrollTrigger={heatmapScrollTrigger}
               />
             </div>
           </section>

@@ -7,6 +7,7 @@ import {
   IonPage,
   IonSegment,
   IonSegmentButton,
+  useIonViewDidEnter,
 } from '@ionic/react';
 import {
   arrowForwardOutline,
@@ -45,6 +46,11 @@ const ProgressPage: React.FC = () => {
   const habits = useHabitStore((s) => s.habits);
   const today = useHabitStore((s) => s.today);
   const [period, setPeriod] = useState<ProgressPeriod>('week');
+  const [heatmapScrollTrigger, setHeatmapScrollTrigger] = useState(0);
+
+  useIonViewDidEnter(() => {
+    setHeatmapScrollTrigger((n) => n + 1);
+  });
 
   const summary = useMemo(
     () => calculateProgressSummary(habits, period, today),
@@ -169,7 +175,11 @@ const ProgressPage: React.FC = () => {
             <section className="sw-overview-section">
               <h2 className="sw-section-heading">Heatmap gabungan (12 bulan)</h2>
               <div className="sw-card-surface">
-                <CombinedHeatmap habits={habits} today={today} />
+                <CombinedHeatmap
+                  habits={habits}
+                  today={today}
+                  scrollTrigger={heatmapScrollTrigger}
+                />
                 <div className="sw-heatmap-legend" aria-hidden="true">
                   <span className="sw-caption">Sedikit</span>
                   {[0, 1, 2, 3, 4].map((lvl) => (

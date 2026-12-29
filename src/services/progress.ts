@@ -1,6 +1,5 @@
 import {
   addDays,
-  addMonths,
   endOfMonth,
   endOfYear,
   getDaysInMonth,
@@ -19,6 +18,7 @@ import {
   STREAK_MILESTONES,
   type MilestoneCategory,
 } from './milestones';
+import { getRollingHeatmapRange } from './heatmap';
 import { getEffectiveFrequencyOnDate } from './schedule';
 import { calculateHabitStats, isPausedOnDate } from './stats';
 
@@ -362,14 +362,9 @@ export function buildCombinedHeatmap(
   today: string,
 ): CombinedHeatmapGrid {
   const activeHabits = habits.filter((h) => h.archivedAt === null);
-  const todayMonth = startOfMonth(parseLocalDate(today));
-  const rangeStartDate = addMonths(todayMonth, -11);
-  const rangeEndDate = endOfMonth(todayMonth);
-  const rangeStart = formatLocalDate(rangeStartDate);
-  const rangeEnd = formatLocalDate(rangeEndDate);
-
-  const gridStart = getMondayOfWeek(rangeStartDate);
-  const gridEnd = getSundayOfWeek(rangeEndDate);
+  const { rangeStart, rangeEnd } = getRollingHeatmapRange(today, 12);
+  const gridStart = parseLocalDate(rangeStart);
+  const gridEnd = parseLocalDate(rangeEnd);
 
   const cells: CombinedHeatmapCell[] = [];
   const monthLabels: { label: string; col: number }[] = [];
@@ -379,25 +374,11 @@ export function buildCombinedHeatmap(
   let col = 0;
 
   while (cursor <= gridEnd) {
-    let firstInRange: string | null = null;
+    const weekFirstDate = formatLocalDate(cursor);
     for (let row = 0; row < 7; row += 1) {
       const dateStr = formatLocalDate(cursor);
-      const inRange = dateStr >= rangeStart && dateStr <= rangeEnd;
-      if (inRange && firstInRange === null) {
-        firstInRange = dateStr;
-      }
 
-      if (!inRange) {
-        cells.push({
-          date: dateStr,
-          row,
-          col,
-          level: -1,
-          completed: 0,
-          scheduled: 0,
-          inRange: false,
-        });
-      } else if (dateStr > today) {
+      if (dateStr > today) {
         cells.push({
           date: dateStr,
           row,
@@ -411,10 +392,10 @@ export function buildCombinedHeatmap(
         const { scheduled, completed } = getDailyPerfectInfo(activeHabits, dateStr);
         let level: CombinedHeatmapCell['level'] = 0;
         if (scheduled > 0 && completed > 0) {
-          const ratio = completed / scheduled;
-          if (ratio >= 1) level = 4;
-          else if (ratio >= 0.75) level = 3;
-          else if (ratio >= 0.5) level = 2;
+          const pct = Math.round((completed / scheduled) * 100);
+          if (pct >= 100) level = 4;
+          else if (pct >= 67) level = 3;
+          else if (pct >= 34) level = 2;
           else level = 1;
         }
         cells.push({
@@ -431,16 +412,14 @@ export function buildCombinedHeatmap(
       cursor = addDays(cursor, 1);
     }
 
-    if (firstInRange) {
-      const monthKey = firstInRange.slice(0, 7);
-      if (monthKey !== lastLabeledMonth) {
-        const monthIdx = Number(firstInRange.slice(5, 7)) - 1;
-        monthLabels.push({
-          label: MONTH_SHORT_ID[monthIdx] ?? '',
-          col,
-        });
-        lastLabeledMonth = monthKey;
-      }
+    const monthKey = weekFirstDate.slice(0, 7);
+    if (monthKey !== lastLabeledMonth) {
+      const monthIdx = Number(weekFirstDate.slice(5, 7)) - 1;
+      monthLabels.push({
+        label: MONTH_SHORT_ID[monthIdx] ?? '',
+        col,
+      });
+      lastLabeledMonth = monthKey;
     }
 
     col += 1;

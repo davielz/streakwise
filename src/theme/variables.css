@@ -360,6 +360,93 @@ ion-tab-button {
   padding-bottom: var(--sw-space-1);
 }
 
+.sw-heatmap-fixed-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.sw-combined-days {
+  flex-shrink: 0;
+}
+
+.sw-combined-scroll {
+  flex: 1;
+  min-width: 0;
+}
+
+.sw-detail-heatmap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-2);
+}
+
+.sw-detail-days {
+  display: grid;
+  grid-template-rows: 18px repeat(7, 24px);
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--sw-text-muted);
+}
+
+.sw-detail-days span {
+  align-self: center;
+  line-height: 1;
+}
+
+.sw-detail-scroll {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 3px 3px;
+}
+
+.sw-detail-grid {
+  display: grid;
+  grid-template-rows: 18px repeat(7, 24px);
+  grid-auto-flow: column;
+  grid-auto-columns: 24px;
+  gap: 4px;
+  width: max-content;
+}
+
+.sw-detail-month {
+  font-size: 11px;
+  color: var(--sw-text-muted);
+  white-space: nowrap;
+  align-self: end;
+  line-height: 1.2;
+}
+
+.sw-detail-cell {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--sw-heatmap-empty);
+  cursor: pointer;
+}
+
+.sw-detail-cell.is-pre-start {
+  opacity: 0.35;
+}
+
+.sw-detail-cell.is-today {
+  box-shadow: 0 0 0 2px var(--sw-text);
+}
+
+.sw-detail-cell-spacer {
+  width: 24px;
+  height: 24px;
+}
+
+.sw-detail-cell-info {
+  margin: 0;
+  font-size: var(--sw-text-caption);
+  color: var(--sw-text-muted);
+}
+
 .sw-heatmap-label {
   font-size: 10px;
   fill: var(--sw-text-muted);
