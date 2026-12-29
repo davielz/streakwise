@@ -9,12 +9,7 @@ import {
   IonSegmentButton,
   useIonViewDidEnter,
 } from '@ionic/react';
-import {
-  arrowForwardOutline,
-  flameOutline,
-  statsChartOutline,
-  trophyOutline,
-} from 'ionicons/icons';
+import { arrowForwardOutline, statsChartOutline } from 'ionicons/icons';
 import {
   Bar,
   BarChart,
@@ -26,6 +21,7 @@ import {
 } from 'recharts';
 import AppHeader from '../components/AppHeader';
 import CombinedHeatmap from '../components/CombinedHeatmap';
+import MilestoneBadge from '../components/MilestoneBadge';
 import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
 import {
   calculateProgressSummary,
@@ -225,9 +221,9 @@ const ProgressPage: React.FC = () => {
                         </div>
                         <div className="sw-milestone-progress">
                           <div
-                            className="sw-milestone-progress-fill"
+                            className="sw-milestone-progress-fill sw-bar-scale"
                             style={{
-                              width: `${barWidth}%`,
+                              transform: `scaleX(${barWidth / 100})`,
                               backgroundColor: colorOption.cssVar,
                             }}
                           />
@@ -257,39 +253,26 @@ const ProgressPage: React.FC = () => {
                 {latestMilestones.length === 0 ? (
                   <p className="sw-caption">Belum ada milestone diraih.</p>
                 ) : (
-                  latestMilestones.map((item) => {
-                    const colorOption =
-                      HABIT_COLOR_MAP[item.habitColor] ?? HABIT_COLOR_MAP.orange;
-                    return (
-                      <div key={item.key} className="sw-recent-milestone-row">
-                        <span
-                          className="sw-milestone-icon"
-                          style={{
-                            backgroundColor: colorOption.cssVar,
-                            color: '#17100E',
-                          }}
-                          aria-hidden="true"
-                        >
-                          <IonIcon
-                            icon={
-                              item.category === 'streak'
-                                ? flameOutline
-                                : trophyOutline
-                            }
-                          />
+                  latestMilestones.map((item) => (
+                    <div key={item.key} className="sw-recent-milestone-row">
+                      <MilestoneBadge
+                        badgeId={item.badgeId}
+                        name={item.badgeName}
+                        achieved
+                        size="sm"
+                        showLabel={false}
+                      />
+                      <div className="sw-habit-info">
+                        <span className="sw-ranking-name">{item.badgeName}</span>
+                        <span className="sw-caption">
+                          {item.habitName}
+                          {item.achievedDate
+                            ? ` · ${formatReadableLocalDate(item.achievedDate)}`
+                            : ''}
                         </span>
-                        <div className="sw-habit-info">
-                          <span className="sw-ranking-name">{item.badgeName}</span>
-                          <span className="sw-caption">
-                            {item.habitName}
-                            {item.achievedDate
-                              ? ` · ${formatReadableLocalDate(item.achievedDate)}`
-                              : ''}
-                          </span>
-                        </div>
                       </div>
-                    );
-                  })
+                    </div>
+                  ))
                 )}
               </div>
             </section>

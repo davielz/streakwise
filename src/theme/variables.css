@@ -896,9 +896,104 @@ ion-tab-button {
 }
 
 .sw-milestone-progress-fill {
+  width: 100%;
   height: 100%;
   border-radius: 999px;
-  transition: width 200ms ease;
+}
+
+.sw-milestones-head-left {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sw-space-2);
+}
+
+.sw-badge-compact-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 96px;
+  gap: var(--sw-space-2);
+  overflow-x: auto;
+  padding: var(--sw-space-1) 0 var(--sw-space-2);
+}
+
+.sw-badge-grid-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--sw-space-3) var(--sw-space-2);
+}
+
+.sw-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  background: none;
+  border: 0;
+  padding: var(--sw-space-1);
+  color: var(--sw-text);
+  font: inherit;
+}
+
+.sw-badge-btn {
+  cursor: pointer;
+}
+
+.sw-badge-svg {
+  display: block;
+}
+
+.sw-badge-sm .sw-badge-svg {
+  width: 40px;
+  height: 45px;
+}
+
+.sw-badge-md .sw-badge-svg {
+  width: 72px;
+  height: 80px;
+}
+
+.sw-badge-lg .sw-badge-svg {
+  width: 112px;
+  height: 126px;
+}
+
+.sw-badge-svg.is-locked {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.sw-badge-svg.is-spinning {
+  animation: sw-badge-spin 800ms ease-out;
+}
+
+.sw-badge-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--sw-text);
+}
+
+.sw-badge.is-locked .sw-badge-name {
+  color: var(--sw-text-muted);
+}
+
+.sw-badge-sub {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--sw-text-muted);
+}
+
+@keyframes sw-badge-spin {
+  0% {
+    transform: perspective(300px) rotateY(0) scale(1);
+  }
+  50% {
+    transform: perspective(300px) rotateY(180deg) scale(1.15);
+  }
+  100% {
+    transform: perspective(300px) rotateY(360deg) scale(1);
+  }
 }
 
 .sw-milestone-grid {

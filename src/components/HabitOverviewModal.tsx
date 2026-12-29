@@ -16,25 +16,27 @@ import {
   archiveOutline,
   closeOutline,
   createOutline,
-  ellipseOutline,
   ellipsisVertical,
-  flameOutline,
   pauseCircleOutline,
   pencilOutline,
   shareSocialOutline,
-  trophyOutline,
 } from 'ionicons/icons';
 import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
 import { formatFrequencySummary } from '../services/habitForm';
-import { evaluateHabitMilestones } from '../services/milestones';
+import {
+  evaluateHabitMilestones,
+  getCompactTrackBadges,
+} from '../services/milestones';
 import { getActiveSnooze } from '../services/pauses';
 import { isHabitScheduledOnDate } from '../services/schedule';
 import { calculateHabitStats } from '../services/stats';
 import type { HabitWithMeta } from '../types/habit';
 import { formatReadableLocalDate } from '../utils/date';
 import EditDatesModal from './EditDatesModal';
+import HabitAllMilestonesModal from './HabitAllMilestonesModal';
 import HabitHeatmap from './HabitHeatmap';
 import HabitOverviewStats from './HabitOverviewStats';
+import MilestoneBadge from './MilestoneBadge';
 import SnoozeModal from './SnoozeModal';
 
 interface IonBackButtonEvent extends Event {
@@ -76,9 +78,12 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [isEditDatesOpen, setIsEditDatesOpen] = useState(false);
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
+  const [isAllMilestonesOpen, setIsAllMilestonesOpen] = useState(false);
   const [heatmapScrollTrigger, setHeatmapScrollTrigger] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const menuBtnRef = useRef<HTMLIonButtonElement | null>(null);
+  const repsRowRef = useRef<HTMLDivElement | null>(null);
+  const streakRowRef = useRef<HTMLDivElement | null>(null);
 
   const isOpen = habit !== null;
 
@@ -87,8 +92,22 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
       setIsPopoverOpen(false);
       setIsEditDatesOpen(false);
       setIsSnoozeOpen(false);
+      setIsAllMilestonesOpen(false);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      if (repsRowRef.current) {
+        repsRowRef.current.scrollLeft = repsRowRef.current.scrollWidth;
+      }
+      if (streakRowRef.current) {
+        streakRowRef.current.scrollLeft = streakRowRef.current.scrollWidth;
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isOpen, heatmapScrollTrigger, habit?.id]);
 
   // Back menutup lapisan teratas satu per satu (PRD 3.4).
   useEffect(() => {
@@ -104,7 +123,12 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
         return;
       }
 
-      if (!isEditDatesOpen && !isSnoozeOpen && !isSuppressedByChildModal) {
+      if (
+        !isEditDatesOpen &&
+        !isSnoozeOpen &&
+        !isAllMilestonesOpen &&
+        !isSuppressedByChildModal
+      ) {
         event.detail.register(OVERVIEW_BACK_PRIORITY, () => {
           onClose();
         });
@@ -118,6 +142,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
     isPopoverOpen,
     isEditDatesOpen,
     isSnoozeOpen,
+    isAllMilestonesOpen,
     isSuppressedByChildModal,
     onClose,
   ]);
@@ -302,82 +327,85 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             />
           </section>
 
-          {/* Milestones (PRD 8 & 11.4) */}
+          {/* Milestones (PRD 8.1 & 8.2) */}
           <section className="sw-overview-section">
             <div className="sw-overview-heatmap-bar">
-              <h2 className="sw-section-heading">Milestones</h2>
-              <span className="sw-overview-reps-count">
-                {milestones.totalAchieved}/{milestones.totalBadges} diraih
-              </span>
+              <div className="sw-milestones-head-left">
+                <h2 className="sw-section-heading">Milestones</h2>
+                <span className="sw-overview-reps-count">
+                  {milestones.totalAchieved}/{milestones.totalBadges} diraih
+                </span>
+              </div>
+              <IonButton
+                fill="clear"
+                size="small"
+                onClick={() => setIsAllMilestonesOpen(true)}
+              >
+                Lihat semua
+              </IonButton>
             </div>
 
             <div className="sw-card-surface sw-milestones-card">
               {[
                 {
                   title: 'Total repetisi',
+                  unit: 'repetisi',
                   track: milestones.repetitions,
-                  icon: trophyOutline,
+                  rowRef: repsRowRef,
                 },
                 {
                   title: 'Streak terpanjang',
+                  unit: 'hari',
                   track: milestones.streak,
-                  icon: flameOutline,
+                  rowRef: streakRowRef,
                 },
-              ].map(({ title, track, icon }) => (
-                <div key={track.category} className="sw-milestone-track">
-                  <div className="sw-milestone-track-head">
-                    <span className="sw-milestone-track-title">{title}</span>
-                    <span className="sw-caption">
-                      {track.nextTarget
-                        ? `${track.currentValue}/${track.nextTarget.target} → ${track.nextTarget.name}`
-                        : 'Semua diraih'}
-                    </span>
-                  </div>
+              ].map(({ title, unit, track, rowRef }) => {
+                const compactBadges = getCompactTrackBadges(track.badges);
+                return (
+                  <div key={track.category} className="sw-milestone-track">
+                    <div className="sw-milestone-track-head">
+                      <span className="sw-milestone-track-title">{title}</span>
+                      <span className="sw-caption">
+                        {track.nextTarget
+                          ? `${track.currentValue}/${track.nextTarget.target} → ${track.nextTarget.name}`
+                          : 'Semua sudah diraih'}
+                      </span>
+                    </div>
 
-                  <div
-                    className="sw-milestone-progress"
-                    role="progressbar"
-                    aria-label={`Progres ${title}`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={track.progressPercent}
-                  >
                     <div
-                      className="sw-milestone-progress-fill"
-                      style={{
-                        width: `${track.progressPercent}%`,
-                        backgroundColor: colorOption.cssVar,
-                      }}
-                    />
-                  </div>
-
-                  <div className="sw-milestone-grid">
-                    {track.badges.map((badge) => (
+                      className="sw-milestone-progress"
+                      role="progressbar"
+                      aria-label={`Progres ${title}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={track.progressPercent}
+                    >
                       <div
-                        key={badge.id}
-                        className={`sw-milestone-badge${badge.achieved ? ' is-achieved' : ''}`}
-                      >
-                        <span
-                          className="sw-milestone-icon"
-                          style={
-                            badge.achieved
-                              ? {
-                                  backgroundColor: colorOption.cssVar,
-                                  color: '#17100E',
-                                }
-                              : undefined
+                        className="sw-milestone-progress-fill sw-bar-scale"
+                        style={{
+                          transform: `scaleX(${track.progressPercent / 100})`,
+                          backgroundColor: colorOption.cssVar,
+                        }}
+                      />
+                    </div>
+
+                    <div ref={rowRef} className="sw-badge-compact-row">
+                      {compactBadges.map((badge) => (
+                        <MilestoneBadge
+                          key={badge.id}
+                          badgeId={badge.id}
+                          name={badge.name}
+                          achieved={badge.achieved}
+                          subtitle={
+                            badge.achieved ? 'Diraih' : `${badge.target} ${unit}`
                           }
-                          aria-hidden="true"
-                        >
-                          <IonIcon icon={badge.achieved ? icon : ellipseOutline} />
-                        </span>
-                        <span className="sw-milestone-name">{badge.name}</span>
-                        <span className="sw-milestone-target">{badge.target}</span>
-                      </div>
-                    ))}
+                          size="md"
+                        />
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>
@@ -442,6 +470,14 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
         today={today}
         onConfirm={(startDate, endDate) => onSnooze(habit.id, startDate, endDate)}
         onClose={() => setIsSnoozeOpen(false)}
+      />
+
+      <HabitAllMilestonesModal
+        isOpen={isAllMilestonesOpen}
+        habitName={habit.name}
+        milestones={milestones}
+        colorCssVar={colorOption.cssVar}
+        onClose={() => setIsAllMilestonesOpen(false)}
       />
 
       <IonToast
