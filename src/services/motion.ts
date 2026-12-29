@@ -52,10 +52,12 @@ export function triggerLightHaptic(): void {
 export function useAnimatedNumber(
   target: number,
   durationMs: number = 300,
+  initialValue?: number,
 ): number {
   const reducedMotion = useReducedMotion();
-  const [display, setDisplay] = useState<number>(target);
-  const currentRef = useRef<number>(target);
+  const startVal = initialValue !== undefined ? initialValue : target;
+  const [display, setDisplay] = useState<number>(reducedMotion ? target : startVal);
+  const currentRef = useRef<number>(reducedMotion ? target : startVal);
 
   useEffect(() => {
     if (reducedMotion || durationMs <= 0 || currentRef.current === target) {

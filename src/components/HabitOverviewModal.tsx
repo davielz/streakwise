@@ -28,11 +28,13 @@ import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
 import { formatFrequencySummary } from '../services/habitForm';
 import { evaluateHabitMilestones } from '../services/milestones';
 import { getActiveSnooze } from '../services/pauses';
-import { calculateHabitStats, formatSuccessRate } from '../services/stats';
+import { isHabitScheduledOnDate } from '../services/schedule';
+import { calculateHabitStats } from '../services/stats';
 import type { HabitWithMeta } from '../types/habit';
 import { formatReadableLocalDate } from '../utils/date';
 import EditDatesModal from './EditDatesModal';
 import HabitHeatmap from './HabitHeatmap';
+import HabitOverviewStats from './HabitOverviewStats';
 import SnoozeModal from './SnoozeModal';
 
 interface IonBackButtonEvent extends Event {
@@ -144,6 +146,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   const iconSrc = getHabitIconSrc(habit.icon);
   const createdDateStr = habit.createdAt.slice(0, 10);
   const activeSnooze = getActiveSnooze(habit.pauses, today);
+  const isScheduledToday = isHabitScheduledOnDate(habit.frequencyHistory, today);
 
   return (
     <IonModal
@@ -288,33 +291,15 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             </div>
           </section>
 
-          {/* Statistik (Tahap 5) */}
+          {/* Statistik (PRD 5.4) */}
           <section className="sw-overview-section">
             <h2 className="sw-section-heading">Statistik</h2>
-            <div className="sw-stats-grid">
-              <div className="sw-stat-box">
-                <span className="sw-stat-value">{stats.totalRepetitions}</span>
-                <span className="sw-stat-label">Total repetisi</span>
-              </div>
-              <div className="sw-stat-box">
-                <span className="sw-stat-value">
-                  {formatSuccessRate(stats.successRate)}
-                </span>
-                <span className="sw-stat-label">Tingkat keberhasilan</span>
-              </div>
-              <div className="sw-stat-box">
-                <span className="sw-stat-value sw-stat-highlight">
-                  {stats.currentStreak}
-                </span>
-                <span className="sw-stat-label">Streak saat ini</span>
-              </div>
-              <div className="sw-stat-box">
-                <span className="sw-stat-value sw-stat-highlight">
-                  {stats.bestStreak}
-                </span>
-                <span className="sw-stat-label">Streak tertinggi</span>
-              </div>
-            </div>
+            <HabitOverviewStats
+              stats={stats}
+              isSnoozed={activeSnooze !== null}
+              isScheduledToday={isScheduledToday}
+              playKey={heatmapScrollTrigger}
+            />
           </section>
 
           {/* Milestones (PRD 8 & 11.4) */}

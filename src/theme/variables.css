@@ -659,6 +659,71 @@ ion-tab-button {
   color: var(--sw-highlight);
 }
 
+.sw-stat-box-rich {
+  padding: var(--sw-space-4);
+}
+
+.sw-stat-icon {
+  width: 44px;
+  height: 44px;
+  display: block;
+  margin-bottom: var(--sw-space-1);
+}
+
+.sw-stat-value-lg {
+  font-size: 28px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-stat-peak {
+  transform-origin: bottom;
+  animation: sw-stat-peak-rise 700ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.sw-stat-ring {
+  transition: stroke-dasharray 700ms ease-out;
+}
+
+.sw-stat-flame {
+  fill: var(--sw-heatmap-empty);
+  transform-origin: 50% 90%;
+}
+
+.sw-stat-box-rich.is-lit .sw-stat-flame {
+  fill: var(--sw-primary);
+  animation: sw-stat-flame-flick 900ms ease-in-out 3;
+}
+
+.sw-stat-cup {
+  transform-origin: 50% 100%;
+  animation: sw-stat-cup-swing 900ms 300ms both;
+}
+
+@keyframes sw-stat-peak-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes sw-stat-flame-flick {
+  35% {
+    transform: scale(1.12, 0.92) rotate(-4deg);
+  }
+  70% {
+    transform: scale(0.94, 1.1) rotate(3deg);
+  }
+}
+
+@keyframes sw-stat-cup-swing {
+  30% {
+    transform: rotate(-12deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+}
+
 .sw-stat-label {
   font-size: var(--sw-text-caption);
   color: var(--sw-text-muted);
