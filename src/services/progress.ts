@@ -9,6 +9,7 @@ import {
 import type { HabitWithMeta } from '../types/habit';
 import {
   formatLocalDate,
+  formatReadableLocalDate,
   getShortDayLabel,
   getWeekdayNumber,
   parseLocalDate,
@@ -226,6 +227,72 @@ function getDailyPerfectInfo(
   }
 
   return { scheduled, completed };
+}
+
+export interface DailySummary {
+  completed: number;
+  total: number;
+  ratio: number;
+  isAllDone: boolean;
+  isToday: boolean;
+  title: string | null;
+  subtitle: string;
+}
+
+/**
+ * Menghitung ringkasan gunung harian (X dari Y selesai) untuk tanggal terpilih (PRD 4.3).
+ * Aturan Y sama dengan hari sempurna: habit aktif yang sudah mulai, tidak ditunda/diarsipkan,
+ * dan bukan bertipe "X kali seminggu".
+ */
+export function calculateDailySummary(
+  habits: readonly HabitWithMeta[],
+  selectedDate: string,
+  today: string,
+): DailySummary {
+  const activeHabits = habits.filter((h) => h.archivedAt === null);
+  const { scheduled: total, completed } = getDailyPerfectInfo(
+    activeHabits,
+    selectedDate,
+  );
+  const isToday = selectedDate === today;
+  const isAllDone = total > 0 && completed === total;
+  const ratio = total > 0 ? Math.min(1, completed / total) : 0;
+  const shortDate = formatReadableLocalDate(selectedDate).replace(/ \d{4}$/, '');
+
+  if (total === 0) {
+    return {
+      completed: 0,
+      total: 0,
+      ratio: 0,
+      isAllDone: false,
+      isToday,
+      title: null,
+      subtitle: isToday
+        ? 'Tidak ada jadwal hari ini.'
+        : `Tidak ada jadwal · ${shortDate}`,
+    };
+  }
+
+  let subtitle: string;
+  if (!isToday) {
+    subtitle = shortDate;
+  } else if (completed === 0) {
+    subtitle = 'Mulai dari satu langkah kecil.';
+  } else if (isAllDone) {
+    subtitle = 'Puncak hari ini tercapai.';
+  } else {
+    subtitle = 'Tinggal sedikit lagi.';
+  }
+
+  return {
+    completed,
+    total,
+    ratio,
+    isAllDone,
+    isToday,
+    title: `${completed} dari ${total} selesai`,
+    subtitle,
+  };
 }
 
 export function calculateProgressSummary(

@@ -2,10 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { IonButton, IonContent, IonIcon, IonPage, IonToast, IonToggle } from '@ionic/react';
 import { checkmarkCircleOutline } from 'ionicons/icons';
 import AppHeader from '../components/AppHeader';
+import DailyMountainCard from '../components/DailyMountainCard';
 import HabitCard from '../components/HabitCard';
 import HabitFormModal from '../components/HabitFormModal';
 import HabitOverviewModal from '../components/HabitOverviewModal';
 import WeeklyCalendar from '../components/WeeklyCalendar';
+import { calculateDailySummary } from '../services/progress';
 import {
   isHabitScheduledOnDate,
   isHabitSnoozedOnDate,
@@ -36,6 +38,11 @@ const HabitsPage: React.FC = () => {
   const overviewHabit = useMemo(
     () => habits.find((h) => h.id === overviewHabitId) ?? null,
     [habits, overviewHabitId],
+  );
+
+  const dailySummary = useMemo(
+    () => calculateDailySummary(habits, selectedDate, today),
+    [habits, selectedDate, today],
   );
 
   const visibleItems = useMemo(() => {
@@ -122,6 +129,8 @@ const HabitsPage: React.FC = () => {
                 <span className="sw-caption">Heatmap</span>
               </IonToggle>
             </div>
+
+            <DailyMountainCard summary={dailySummary} />
 
             {visibleItems.length === 0 ? (
               <div className="sw-empty-state">

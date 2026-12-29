@@ -45,6 +45,7 @@
   --sw-brand-surface: #17100E;
   --sw-heatmap-empty: #E7DFDA;
   --sw-heatmap-future: #EFEAE6;
+  --sw-sun: #F5B400;
 
   /* Pemetaan variabel tema Ionic */
   --ion-background-color: var(--sw-bg);
@@ -98,6 +99,7 @@
   --sw-border: #382B26;
   --sw-heatmap-empty: #352722;
   --sw-heatmap-future: #2C201C;
+  --sw-sun: #FDE047;
 
   --ion-background-color: var(--sw-bg);
   --ion-background-color-rgb: 23, 16, 14;
@@ -344,6 +346,63 @@ ion-tab-button {
   justify-content: flex-end;
   align-items: center;
   padding: var(--sw-space-2) var(--sw-space-4) 0;
+}
+
+/* Ringkasan gunung harian (PRD 4.3, 12.1) */
+.sw-hero-card {
+  margin: var(--sw-space-2) var(--sw-space-4) 0;
+  background: var(--sw-card);
+  border: 1px solid var(--sw-border);
+  border-radius: var(--sw-radius-card);
+  overflow: hidden;
+  max-height: 160px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sw-hero-header {
+  padding: var(--sw-space-3) var(--sw-space-4) 0;
+}
+
+.sw-hero-count {
+  margin: 0;
+  font-size: var(--sw-text-title);
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--sw-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-hero-msg {
+  margin: 2px 0 0;
+  font-size: var(--sw-text-caption);
+  line-height: 1.3;
+  color: var(--sw-text-muted);
+}
+
+.sw-hero-svg {
+  display: block;
+  width: 100%;
+  height: 92px;
+  flex-shrink: 0;
+}
+
+.sw-hero-fill {
+  fill: var(--sw-primary);
+  transition: transform 600ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.sw-hero-sun {
+  fill: var(--sw-sun);
+  opacity: 0;
+  transform: translateY(40px);
+  transition: transform 700ms cubic-bezier(0.3, 1.4, 0.5, 1), opacity 400ms ease-out;
+}
+
+.sw-hero-card.is-done .sw-hero-sun {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .sw-heatmap-svg {
