@@ -39,6 +39,8 @@ const CombinedHeatmap: React.FC<CombinedHeatmapProps> = ({
   const topPad = 18;
   const gridWidth = Math.max(1, grid.columns * step - gap);
   const totalHeight = topPad + 7 * step - gap;
+  // Area terlihat (sisi kanan): gelombang kiri-ke-kanan hanya untuk ~22 kolom terakhir (<= 700ms).
+  const waveStartCol = Math.max(0, grid.columns - 22);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -78,6 +80,7 @@ const CombinedHeatmap: React.FC<CombinedHeatmapProps> = ({
         aria-label="Heatmap gabungan 12 bulan"
       >
         <svg
+          key={scrollTrigger}
           className="sw-heatmap-svg"
           width={gridWidth}
           height={totalHeight}
@@ -96,21 +99,28 @@ const CombinedHeatmap: React.FC<CombinedHeatmapProps> = ({
             </text>
           ))}
 
-          {grid.cells.map((cell) => (
-            <rect
-              key={cell.date}
-              x={cell.col * step}
-              y={topPad + cell.row * step}
-              width={cellSize}
-              height={cellSize}
-              rx={2.5}
-              fill={LEVEL_FILL[cell.level]}
-            >
-              <title>
-                {cell.date}: {cell.completed}/{cell.scheduled} selesai
-              </title>
-            </rect>
-          ))}
+          {grid.cells.map((cell) => {
+            const inWave = scrollTrigger > 0 && cell.col >= waveStartCol;
+            const delayMs = inWave ? (cell.col - waveStartCol) * 18 : 0;
+
+            return (
+              <rect
+                key={cell.date}
+                x={cell.col * step}
+                y={topPad + cell.row * step}
+                width={cellSize}
+                height={cellSize}
+                rx={2.5}
+                fill={LEVEL_FILL[cell.level]}
+                className={inWave ? 'sw-combined-cell-in' : undefined}
+                style={inWave ? { animationDelay: `${delayMs}ms` } : undefined}
+              >
+                <title>
+                  {cell.date}: {cell.completed}/{cell.scheduled} selesai
+                </title>
+              </rect>
+            );
+          })}
         </svg>
       </div>
     </div>

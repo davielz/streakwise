@@ -1270,12 +1270,115 @@ ion-tab-button {
 }
 
 .sw-ranking-pos {
-  width: 20px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: var(--sw-text-caption);
   font-weight: 700;
   color: var(--sw-text-muted);
   text-align: center;
   flex-shrink: 0;
+}
+
+.sw-medal-1 {
+  background: #F5B400;
+  color: #17100E;
+}
+
+.sw-medal-2 {
+  background: #CBD5E1;
+  color: #17100E;
+}
+
+.sw-medal-3 {
+  background: #CD7F32;
+  color: #17100E;
+}
+
+.sw-progress-stat-icon {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.sw-progress-empty-icon {
+  width: 84px;
+  height: 84px;
+  display: block;
+}
+
+.sw-stat-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-peak-sun {
+  transform-origin: center;
+  animation: sw-peak-sun-rise 680ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.sw-ranking-bar-anim {
+  transition: transform 650ms ease-out;
+}
+
+.sw-combined-cell-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sw-combined-wave 300ms ease-out both;
+}
+
+.sw-milestone-pop {
+  animation: sw-milestone-pop-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sw-empty-reveal {
+  animation: sw-empty-fade-in 600ms ease-out both;
+}
+
+@keyframes sw-peak-sun-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sw-combined-wave {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sw-milestone-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sw-empty-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .sw-ranking-icon {
