@@ -1,6 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { IonIcon } from '@ionic/react';
-import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
+import {
+  HABIT_COLOR_MAP,
+  getContrastIconColor,
+  getHabitIconSrc,
+} from '../constants/habitOptions';
+import {
+  formatIndonesianNumber,
+  getCheckInValueOnDate,
+  getEffectiveGoalOnDate,
+  isHabitCompletedOnDate,
+  type CheckFeedbackKind,
+} from '../services/goals';
 import {
   triggerLightHaptic,
   useAnimatedNumber,
@@ -10,6 +21,13 @@ import type { HabitWithMeta } from '../types/habit';
 import HabitHeatmap from './HabitHeatmap';
 import MountainIcon from './MountainIcon';
 
+export interface CardFeedbackTrigger {
+  habitId: string;
+  date: string;
+  kind: CheckFeedbackKind;
+  key: number;
+}
+
 interface HabitCardProps {
   habit: HabitWithMeta;
   today: string;
@@ -18,68 +36,184 @@ interface HabitCardProps {
   checked?: boolean;
   isDimmed?: boolean;
   statusLabel?: string;
+  feedbackTrigger?: CardFeedbackTrigger | null;
   onCardClick: (habit: HabitWithMeta) => void;
   onToggleCheck?: (habit: HabitWithMeta) => void;
+  onIncrement?: (habit: HabitWithMeta) => void;
+  onDecrement?: (habit: HabitWithMeta) => void;
+  onOpenTotalSheet?: (habit: HabitWithMeta) => void;
 }
 
 const SPARK_OFFSETS: readonly { dx: string; dy: string }[] = [
-  { dx: '0px', dy: '-30px' },
-  { dx: '21px', dy: '-21px' },
-  { dx: '30px', dy: '0px' },
-  { dx: '21px', dy: '21px' },
-  { dx: '0px', dy: '30px' },
-  { dx: '-21px', dy: '21px' },
-  { dx: '-30px', dy: '0px' },
-  { dx: '-21px', dy: '-21px' },
+  { dx: '0px', dy: '-28px' },
+  { dx: '20px', dy: '-20px' },
+  { dx: '28px', dy: '0px' },
+  { dx: '20px', dy: '20px' },
+  { dx: '0px', dy: '28px' },
+  { dx: '-20px', dy: '20px' },
+  { dx: '-28px', dy: '0px' },
+  { dx: '-20px', dy: '-20px' },
 ];
+
+const RING_RADIUS = 19;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 const HabitCard: React.FC<HabitCardProps> = ({
   habit,
   today,
   selectedDate,
   showHeatmap,
-  checked = false,
+  checked: checkedProp,
   isDimmed = false,
   statusLabel,
+  feedbackTrigger = null,
   onCardClick,
   onToggleCheck,
+  onIncrement,
+  onDecrement,
+  onOpenTotalSheet,
 }) => {
   const colorOption = HABIT_COLOR_MAP[habit.color] ?? HABIT_COLOR_MAP.orange;
+  const contrastIconColor = getContrastIconColor(colorOption.hex);
   const iconSrc = getHabitIconSrc(habit.icon);
   const reducedMotion = useReducedMotion();
   const activeDate = selectedDate ?? today;
 
+  // Aturan tipe/target/satuan mengikuti tanggal terpilih (PRD 4.4)
+  const effectiveGoal = getEffectiveGoalOnDate(habit.goalHistory, activeDate);
+  const isCountHabit = effectiveGoal.habitType === 'count';
+  const currentValue = getCheckInValueOnDate(habit.checkInValues, activeDate);
+  const isCompleted =
+    checkedProp !== undefined
+      ? checkedProp
+      : isHabitCompletedOnDate(
+          habit.goalHistory,
+          habit.checkInValues,
+          activeDate,
+        );
+  const progressRatio =
+    isCountHabit && effectiveGoal.target > 0
+      ? Math.min(1, Math.max(0, currentValue / effectiveGoal.target))
+      : 0;
+  const showProgressRing = isCountHabit && !isCompleted && currentValue > 0;
+  const showMinus =
+    isCountHabit && habit.checkMode === 'add_one' && currentValue > 0;
+
   const [burstKey, setBurstKey] = useState(0);
+  const [popKey, setPopKey] = useState(0);
   const [pulseDate, setPulseDate] = useState<string | null>(null);
 
   const displayedReps = useAnimatedNumber(habit.totalRepetitions, 300);
+  const displayedValue = useAnimatedNumber(
+    currentValue,
+    240,
+    undefined,
+    Number.isInteger(currentValue) ? 0 : 2,
+  );
 
   useEffect(() => {
     setBurstKey(0);
+    setPopKey(0);
     setPulseDate(null);
   }, [activeDate]);
 
   useEffect(() => {
-    if (!checked && burstKey > 0) {
+    if (!isCompleted && burstKey > 0) {
       setBurstKey(0);
       setPulseDate(null);
     }
-  }, [checked, burstKey]);
+  }, [isCompleted, burstKey]);
 
-  const handleCheckClick = () => {
-    if (!onToggleCheck) return;
-    if (!checked) {
+  // Umpan balik dari luar (mis. setelah sheet "Input total" tertutup, PRD 12)
+  useEffect(() => {
+    if (
+      !feedbackTrigger ||
+      feedbackTrigger.habitId !== habit.id ||
+      feedbackTrigger.date !== activeDate
+    ) {
+      return;
+    }
+    if (feedbackTrigger.kind === 'celebrate') {
       triggerLightHaptic();
       setPulseDate(activeDate);
       setBurstKey((k) => k + 1);
+      setPopKey((k) => k + 1);
+    } else if (feedbackTrigger.kind === 'partial_up') {
+      triggerLightHaptic();
+      setPopKey((k) => k + 1);
+    } else if (feedbackTrigger.kind === 'over_up') {
+      triggerLightHaptic();
+    }
+  }, [feedbackTrigger, habit.id, activeDate]);
+
+  const handleYesNoClick = () => {
+    if (!onToggleCheck) return;
+    if (!isCompleted) {
+      triggerLightHaptic();
+      setPulseDate(activeDate);
+      setBurstKey((k) => k + 1);
+      setPopKey((k) => k + 1);
     } else {
       setBurstKey(0);
+      setPopKey(0);
       setPulseDate(null);
     }
     onToggleCheck(habit);
   };
 
-  const isAnimating = checked && burstKey > 0 && !reducedMotion;
+  const handleCountPrimaryClick = () => {
+    if (habit.checkMode === 'total') {
+      onOpenTotalSheet?.(habit);
+      return;
+    }
+    if (!onIncrement) return;
+    const nextVal = currentValue + 1;
+    const wasDone = isCompleted;
+    const nowDone = effectiveGoal.target > 0 && nextVal >= effectiveGoal.target;
+    triggerLightHaptic();
+    if (!wasDone && nowDone) {
+      setPulseDate(activeDate);
+      setBurstKey((k) => k + 1);
+      setPopKey((k) => k + 1);
+    } else if (!nowDone) {
+      setPopKey((k) => k + 1);
+    }
+    onIncrement(habit);
+  };
+
+  const handleMinusClick = () => {
+    if (!onDecrement) return;
+    setBurstKey(0);
+    setPulseDate(null);
+    onDecrement(habit);
+  };
+
+  const isCelebrating = isCompleted && burstKey > 0 && !reducedMotion;
+  const isPopping = popKey > 0 && !reducedMotion;
+  const unitSuffix = effectiveGoal.unit ? ` ${effectiveGoal.unit}` : '';
+  const progressText = `${formatIndonesianNumber(displayedValue)}/${formatIndonesianNumber(effectiveGoal.target)}${unitSuffix}`;
+  const valueForAria = formatIndonesianNumber(currentValue);
+  const targetForAria = formatIndonesianNumber(effectiveGoal.target);
+
+  const primaryAriaLabel = isCountHabit
+    ? habit.checkMode === 'total'
+      ? `Isi total: ${habit.name}, ${valueForAria} dari ${targetForAria}${unitSuffix}`
+      : `Tambah 1: ${habit.name}, ${valueForAria} dari ${targetForAria}${unitSuffix}`
+    : isCompleted
+      ? `Batalkan selesai: ${habit.name}`
+      : `Tandai selesai: ${habit.name}`;
+
+  const visualCircleStyle: React.CSSProperties = isCompleted
+    ? {
+        backgroundColor: colorOption.cssVar,
+        borderColor: colorOption.cssVar,
+        color: contrastIconColor,
+      }
+    : {
+        backgroundColor: `color-mix(in oklab, ${colorOption.cssVar} 12%, transparent)`,
+        borderColor: `color-mix(in oklab, ${colorOption.cssVar} 38%, transparent)`,
+        color: `color-mix(in oklab, ${colorOption.cssVar} 60%, transparent)`,
+      };
 
   return (
     <article className={`sw-habit-card${isDimmed ? ' is-dimmed' : ''}`}>
@@ -103,88 +237,167 @@ const HabitCard: React.FC<HabitCardProps> = ({
 
           <span className="sw-habit-info">
             <span className="sw-habit-title">{habit.name}</span>
-            {statusLabel && (
-              <span className="sw-habit-status">{statusLabel}</span>
-            )}
-          </span>
+            <span className="sw-habit-meta-row">
+              <span
+                className="sw-habit-reps"
+                aria-label={`${formatIndonesianNumber(habit.totalRepetitions)} repetisi`}
+              >
+                <span
+                  key={isCelebrating ? `mtn-${burstKey}` : 'mtn-idle'}
+                  className={`sw-habit-mountain${isCelebrating ? ' is-hopping' : ''}`}
+                  aria-hidden="true"
+                >
+                  <MountainIcon size={14} />
+                </span>
+                <span className="sw-habit-reps-num">
+                  {formatIndonesianNumber(displayedReps)}
+                </span>
+              </span>
 
-          <span
-            className="sw-habit-reps"
-            aria-label={`${habit.totalRepetitions} repetisi`}
-          >
-            <span
-              key={isAnimating ? `mtn-${burstKey}` : 'mtn-idle'}
-              className={`sw-habit-mountain${isAnimating ? ' is-hopping' : ''}`}
-              aria-hidden="true"
-            >
-              <MountainIcon size={16} />
+              {isCountHabit && (
+                <span className="sw-habit-progress-text">· {progressText}</span>
+              )}
+
+              {statusLabel && (
+                <span className="sw-habit-status">· {statusLabel}</span>
+              )}
             </span>
-            <span className="sw-habit-reps-num">{displayedReps}</span>
           </span>
         </button>
 
-        <span className="sw-habit-check-wrap">
-          {isAnimating && (
-            <span
-              key={`sparks-${burstKey}`}
-              className="sw-check-sparks"
-              aria-hidden="true"
+        <div className="sw-habit-actions">
+          {isCountHabit && habit.checkMode === 'add_one' && (
+            <button
+              type="button"
+              className={`sw-habit-action-btn sw-habit-minus-btn${showMinus ? ' is-visible' : ' is-hidden'}`}
+              aria-label={`Kurangi 1: ${habit.name}`}
+              disabled={!showMinus || !onDecrement}
+              tabIndex={showMinus ? 0 : -1}
+              onClick={handleMinusClick}
             >
-              {SPARK_OFFSETS.map((offset, idx) => (
-                <span
-                  key={idx}
-                  className="sw-spark"
-                  style={
-                    {
-                      backgroundColor: colorOption.cssVar,
-                      '--sw-spark-dx': offset.dx,
-                      '--sw-spark-dy': offset.dy,
-                    } as React.CSSProperties
-                  }
-                />
-              ))}
-            </span>
-          )}
-
-          <button
-            key={isAnimating ? `btn-${burstKey}` : 'btn-idle'}
-            type="button"
-            className={`sw-habit-check-btn${checked ? ' is-checked' : ''}${isAnimating ? ' is-popping' : ''}`}
-            style={
-              checked
-                ? { backgroundColor: colorOption.cssVar, borderColor: colorOption.cssVar }
-                : { borderColor: colorOption.cssVar, color: colorOption.cssVar }
-            }
-            aria-label={
-              checked
-                ? `Batalkan selesai: ${habit.name}`
-                : `Tandai selesai: ${habit.name}`
-            }
-            aria-pressed={checked}
-            disabled={!onToggleCheck}
-            onClick={handleCheckClick}
-          >
-            {checked && (
-              <svg
-                className={`sw-check-svg${isAnimating ? ' is-drawing' : ''}`}
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
+              <span
+                className="sw-check-circle sw-minus-circle"
+                style={{
+                  borderColor: `color-mix(in oklab, ${colorOption.cssVar} 55%, var(--sw-border))`,
+                  color: colorOption.cssVar,
+                }}
                 aria-hidden="true"
               >
-                <path
-                  d="M4.5 12.5l5 5L19.5 6.5"
-                  pathLength={1}
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M6 12h12"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+            </button>
+          )}
+
+          <span className="sw-habit-check-wrap">
+            {isCelebrating && (
+              <span
+                key={`sparks-${burstKey}`}
+                className="sw-check-sparks"
+                aria-hidden="true"
+              >
+                {SPARK_OFFSETS.map((offset, idx) => (
+                  <span
+                    key={idx}
+                    className="sw-spark"
+                    style={
+                      {
+                        backgroundColor: colorOption.cssVar,
+                        '--sw-spark-dx': offset.dx,
+                        '--sw-spark-dy': offset.dy,
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+              </span>
             )}
-          </button>
-        </span>
+
+            <button
+              key={isPopping ? `btn-${popKey}` : 'btn-idle'}
+              type="button"
+              className={`sw-habit-action-btn sw-habit-check-btn${isCompleted ? ' is-checked' : ''}${isPopping ? ' is-popping' : ''}`}
+              aria-label={primaryAriaLabel}
+              aria-pressed={isCountHabit ? undefined : isCompleted}
+              disabled={
+                isCountHabit
+                  ? habit.checkMode === 'total'
+                    ? !onOpenTotalSheet
+                    : !onIncrement
+                  : !onToggleCheck
+              }
+              onClick={isCountHabit ? handleCountPrimaryClick : handleYesNoClick}
+            >
+              {showProgressRing && (
+                <svg
+                  className="sw-check-progress-ring"
+                  width="42"
+                  height="42"
+                  viewBox="0 0 42 42"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="21"
+                    cy="21"
+                    r={RING_RADIUS}
+                    fill="none"
+                    stroke={colorOption.cssVar}
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeDasharray={RING_CIRCUMFERENCE}
+                    strokeDashoffset={RING_CIRCUMFERENCE * (1 - progressRatio)}
+                    transform="rotate(-90 21 21)"
+                  />
+                </svg>
+              )}
+
+              <span
+                className="sw-check-circle"
+                style={visualCircleStyle}
+                aria-hidden="true"
+              >
+                {isCountHabit ? (
+                  <svg
+                    className="sw-check-svg"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                  >
+                    <path
+                      d="M12 5.5v13M5.5 12h13"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                ) : (
+                  <svg
+                    className={`sw-check-svg${isCelebrating ? ' is-drawing' : ''}`}
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                  >
+                    <path
+                      d="M4.5 12.5l5 5L19.5 6.5"
+                      pathLength={1}
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+              </span>
+            </button>
+          </span>
+        </div>
       </div>
 
       {showHeatmap && (
@@ -198,9 +411,11 @@ const HabitCard: React.FC<HabitCardProps> = ({
             startDate={habit.startDate}
             today={today}
             checkIns={habit.checkIns}
+            checkInValues={habit.checkInValues}
+            goalHistory={habit.goalHistory}
             colorCssVar={colorOption.cssVar}
-            pulseDate={isAnimating ? pulseDate : null}
-            pulseKey={isAnimating ? burstKey : 0}
+            pulseDate={isCelebrating ? pulseDate : null}
+            pulseKey={isCelebrating ? burstKey : 0}
           />
         </div>
       )}

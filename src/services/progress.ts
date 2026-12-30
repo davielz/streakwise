@@ -19,6 +19,7 @@ import {
   STREAK_MILESTONES,
   type MilestoneCategory,
 } from './milestones';
+import { getCompletedDates, isHabitCompletedOnDate } from './goals';
 import { getRollingHeatmapRange } from './heatmap';
 import { getEffectiveFrequencyOnDate } from './schedule';
 import { calculateHabitStats, isPausedOnDate } from './stats';
@@ -85,10 +86,14 @@ function getHabitPeriodMetrics(
   evalEnd: string,
   today: string,
 ): { completed: number; completedScheduled: number; totalScheduled: number } {
-  const checkInSet = new Set(habit.checkIns);
+  const completedDates = getCompletedDates(
+    habit.goalHistory,
+    habit.checkInValues,
+  );
+  const completedSet = new Set(completedDates);
   let completed = 0;
 
-  for (const dateStr of checkInSet) {
+  for (const dateStr of completedSet) {
     if (dateStr >= start && dateStr <= evalEnd) {
       completed += 1;
     }
@@ -116,7 +121,7 @@ function getHabitPeriodMetrics(
           freq.frequencyType === 'daily' ||
           freq.daysOfWeek.includes(getWeekdayNumber(cursorStr));
         if (isScheduled) {
-          if (checkInSet.has(cursorStr)) {
+          if (completedSet.has(cursorStr)) {
             completedScheduled += 1;
             totalScheduled += 1;
           } else if (cursorStr < today) {
@@ -146,7 +151,7 @@ function getHabitPeriodMetrics(
       }
       if (!isPausedOnDate(habit.pauses, scanStr)) {
         activeDaysInSeg += 1;
-        if (checkInSet.has(scanStr)) {
+        if (completedSet.has(scanStr)) {
           validChecks += 1;
         }
       }
@@ -221,7 +226,7 @@ function getDailyPerfectInfo(
     if (!isScheduled) continue;
 
     scheduled += 1;
-    if (habit.checkIns.includes(dateStr)) {
+    if (isHabitCompletedOnDate(habit.goalHistory, habit.checkInValues, dateStr)) {
       completed += 1;
     }
   }
@@ -301,7 +306,9 @@ export function calculateProgressSummary(
   today: string,
 ): ProgressSummary {
   const activeHabits = habits.filter((h) => h.archivedAt === null);
-  const hasAnyCheckIn = activeHabits.some((h) => h.checkIns.length > 0);
+  const hasAnyCheckIn = activeHabits.some((h) =>
+    Object.values(h.checkInValues).some((v) => v > 0),
+  );
   const { start, end, evalEnd } = getPeriodBounds(period, today);
 
   let totalCompleted = 0;
@@ -360,6 +367,13 @@ export function calculateProgressSummary(
   }
 
   // Grafik batang
+  const completedByHabitId = new Map<string, Set<string>>();
+  for (const h of activeHabits) {
+    completedByHabitId.set(
+      h.id,
+      new Set(getCompletedDates(h.goalHistory, h.checkInValues)),
+    );
+  }
   const barData: ProgressBarDatum[] = [];
   if (period === 'week') {
     let cursor = parseLocalDate(start);
@@ -367,7 +381,7 @@ export function calculateProgressSummary(
     while (cursor <= endD) {
       const dStr = formatLocalDate(cursor);
       const value = activeHabits.reduce(
-        (acc, h) => acc + (h.checkIns.includes(dStr) ? 1 : 0),
+        (acc, h) => acc + (completedByHabitId.get(h.id)?.has(dStr) ? 1 : 0),
         0,
       );
       barData.push({ key: dStr, label: getShortDayLabel(dStr), value });
@@ -381,7 +395,7 @@ export function calculateProgressSummary(
         new Date(startD.getFullYear(), startD.getMonth(), day),
       );
       const value = activeHabits.reduce(
-        (acc, h) => acc + (h.checkIns.includes(dStr) ? 1 : 0),
+        (acc, h) => acc + (completedByHabitId.get(h.id)?.has(dStr) ? 1 : 0),
         0,
       );
       barData.push({ key: dStr, label: String(day), value });
@@ -390,10 +404,15 @@ export function calculateProgressSummary(
     const year = parseLocalDate(start).getFullYear();
     for (let month = 0; month < 12; month += 1) {
       const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
-      const value = activeHabits.reduce(
-        (acc, h) => acc + h.checkIns.filter((d) => d.startsWith(prefix)).length,
-        0,
-      );
+      const value = activeHabits.reduce((acc, h) => {
+        const set = completedByHabitId.get(h.id);
+        if (!set) return acc;
+        let count = 0;
+        for (const d of set) {
+          if (d.startsWith(prefix)) count += 1;
+        }
+        return acc + count;
+      }, 0);
       barData.push({ key: prefix, label: MONTH_SHORT_ID[month], value });
     }
   }
@@ -509,17 +528,23 @@ export interface AchievedMilestoneItem {
 
 function findStreakAchievementDate(
   habit: HabitWithMeta,
+  completedDates: readonly string[],
   target: number,
   today: string,
 ): string | null {
-  const sortedDates = [...habit.checkIns].sort();
-  if (sortedDates.length === 0) return null;
+  if (completedDates.length === 0) return null;
 
-  for (const d of sortedDates) {
+  for (const d of completedDates) {
     if (d > today) continue;
+    const partialValues: Record<string, number> = {};
+    for (const [dateStr, val] of Object.entries(habit.checkInValues)) {
+      if (dateStr <= d) partialValues[dateStr] = val;
+    }
     const partialStats = calculateHabitStats({
       startDate: habit.startDate,
-      checkIns: sortedDates.filter((x) => x <= d),
+      checkIns: completedDates.filter((x) => x <= d),
+      checkInValues: partialValues,
+      goalHistory: habit.goalHistory,
       frequencyHistory: habit.frequencyHistory,
       pauses: habit.pauses,
       today: d,
@@ -543,10 +568,15 @@ export function getAchievedMilestones(
   const items: AchievedMilestoneItem[] = [];
 
   for (const habit of activeHabits) {
-    const sortedCheckIns = [...new Set(habit.checkIns)].sort();
+    const sortedCompleted = getCompletedDates(
+      habit.goalHistory,
+      habit.checkInValues,
+    );
     const stats = calculateHabitStats({
       startDate: habit.startDate,
-      checkIns: sortedCheckIns,
+      checkIns: sortedCompleted,
+      checkInValues: habit.checkInValues,
+      goalHistory: habit.goalHistory,
       frequencyHistory: habit.frequencyHistory,
       pauses: habit.pauses,
       today,
@@ -563,7 +593,7 @@ export function getAchievedMilestones(
           badgeId: def.id,
           badgeName: def.name,
           target: def.target,
-          achievedDate: sortedCheckIns[def.target - 1] ?? null,
+          achievedDate: sortedCompleted[def.target - 1] ?? null,
         });
       }
     }
@@ -579,7 +609,12 @@ export function getAchievedMilestones(
           badgeId: def.id,
           badgeName: def.name,
           target: def.target,
-          achievedDate: findStreakAchievementDate(habit, def.target, today),
+          achievedDate: findStreakAchievementDate(
+            habit,
+            sortedCompleted,
+            def.target,
+            today,
+          ),
         });
       }
     }

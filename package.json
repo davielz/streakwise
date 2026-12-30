@@ -1,7 +1,7 @@
 {
   "name": "streakwise",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,6 +23,7 @@
     "@ionic/react": "^9.1.2",
     "@ionic/react-router": "^9.1.2",
     "date-fns": "^4.4.0",
+    "fflate": "^0.8.4",
     "ionicons": "^8.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

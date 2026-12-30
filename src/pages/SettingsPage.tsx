@@ -26,12 +26,14 @@ import {
 import { useTheme } from '../components/ThemeContext';
 import { habitRepository } from '../db/habitRepository';
 import {
-  buildBackupJson,
+  BACKUP_SUCCESS_RESTORED,
+  buildBackupArchive,
   exportBackupFile,
-  validateBackupPayload,
+  validateBackupBytes,
   type BackupValidationSummary,
   type StreakwiseBackupPayload,
 } from '../services/backup';
+import { formatReadableLocalDate } from '../utils/date';
 import type { ThemePreference } from '../services/theme';
 import { useHabitStore } from '../store/useHabitStore';
 
@@ -70,9 +72,12 @@ const SettingsPage: React.FC = () => {
   const handleExport = async () => {
     try {
       const tables = await habitRepository.exportAllData();
-      const json = buildBackupJson(tables, __APP_VERSION__);
-      const fileName = await exportBackupFile(json);
-      setToastMessage(`Cadangan siap: ${fileName}`);
+      const now = new Date();
+      const archive = buildBackupArchive(tables, __APP_VERSION__, now);
+      const { fileName, canceled } = await exportBackupFile(archive, now);
+      if (!canceled) {
+        setToastMessage(`Cadangan siap: ${fileName}`);
+      }
     } catch (err) {
       const detail = err instanceof Error ? err.message : '';
       setErrorMessage(`Gagal mengekspor data.${detail ? ` ${detail}` : ''}`);
@@ -87,15 +92,15 @@ const SettingsPage: React.FC = () => {
     if (!file) return;
 
     try {
-      const text = await file.text();
-      const result = validateBackupPayload(text);
+      const buffer = await file.arrayBuffer();
+      const result = validateBackupBytes(new Uint8Array(buffer));
       if (!result.ok) {
         setErrorMessage(result.error);
         return;
       }
       setPendingImport({ payload: result.payload, summary: result.summary });
     } catch {
-      setErrorMessage('Gagal membaca file yang dipilih.');
+      setErrorMessage('File cadangan rusak.');
     }
   };
 
@@ -105,8 +110,8 @@ const SettingsPage: React.FC = () => {
     setPendingImport(null);
 
     try {
-      await replaceAllData(payload.data);
-      setToastMessage('Data berhasil diimpor.');
+      await replaceAllData(payload.data, payload.modules);
+      setToastMessage(BACKUP_SUCCESS_RESTORED);
     } catch (err) {
       const detail = err instanceof Error ? err.message : '';
       setErrorMessage(
@@ -184,7 +189,7 @@ const SettingsPage: React.FC = () => {
             <IonIcon slot="start" icon={cloudDownloadOutline} aria-hidden="true" />
             <IonLabel>
               <h3>Ekspor data</h3>
-              <p>Simpan atau bagikan cadangan dalam format JSON</p>
+              <p>Simpan atau bagikan arsip cadangan (.streakwise)</p>
             </IonLabel>
           </IonItem>
           <IonItem
@@ -196,7 +201,7 @@ const SettingsPage: React.FC = () => {
             <IonIcon slot="start" icon={cloudUploadOutline} aria-hidden="true" />
             <IonLabel>
               <h3>Impor data</h3>
-              <p>Pulihkan dari file cadangan JSON</p>
+              <p>Pulihkan dari file .streakwise atau JSON lama</p>
             </IonLabel>
           </IonItem>
         </IonList>
@@ -204,7 +209,6 @@ const SettingsPage: React.FC = () => {
         <input
           ref={fileInputRef}
           type="file"
-          accept="application/json,.json"
           hidden
           aria-hidden="true"
           onChange={(e) => void handleFileSelected(e)}
@@ -239,7 +243,7 @@ const SettingsPage: React.FC = () => {
           header="Timpa data saat ini?"
           message={
             pendingImport
-              ? `File valid: ${pendingImport.summary.habitsCount} habit dan ${pendingImport.summary.checkInsCount} check-in. Data saat ini akan diganti.`
+              ? `Tanggal cadangan: ${formatReadableLocalDate(pendingImport.payload.exportedAt.slice(0, 10))}. Jumlah habit: ${pendingImport.summary.habitsCount}. Data saat ini akan diganti.`
               : ''
           }
           buttons={[

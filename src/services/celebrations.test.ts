@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HabitWithMeta } from '../types/habit';
+import { datesToCheckInValues } from './goals';
 import {
   buildSilentCelebrationRows,
   findNewCelebrations,
@@ -8,6 +9,7 @@ import {
 function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
   const startDate = overrides.startDate ?? '2026-12-01';
   const checkIns = overrides.checkIns ?? [];
+  const checkInValues = overrides.checkInValues ?? datesToCheckInValues(checkIns);
   return {
     id: 'h1',
     name: 'Baca',
@@ -16,8 +18,25 @@ function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
     description: null,
     startDate,
     reminderTime: null,
+    checkMode: 'add_one',
+    reminderEnabled: false,
+    reminderOffsetMin: 0,
     createdAt: `${startDate}T08:00:00`,
     archivedAt: null,
+    currentGoal: { habitType: 'yes_no', target: 1, unit: null },
+    goalHistory: [
+      {
+        id: 'g1',
+        habitId: overrides.id ?? 'h1',
+        effectiveFrom: startDate,
+        habitType: 'yes_no',
+        target: 1,
+        unit: null,
+      },
+    ],
+    habitTimes: [
+      { id: 't1', habitId: overrides.id ?? 'h1', time: '09:00' },
+    ],
     currentFrequency: {
       frequencyType: 'daily',
       daysOfWeek: [],
@@ -34,6 +53,7 @@ function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
       },
     ],
     checkIns,
+    checkInValues,
     pauses: [],
     totalRepetitions: checkIns.length,
     ...overrides,

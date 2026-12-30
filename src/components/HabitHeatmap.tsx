@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { GoalHistoryEntry } from '../types/habit';
 import {
   buildHeatmapGrid,
   getCardHeatmapWindow,
   getDetailHeatmapWindow,
+  getHeatmapLevelFill,
   type HeatmapCell,
 } from '../services/heatmap';
+import { formatIndonesianNumber } from '../services/goals';
 import { formatReadableLocalDate } from '../utils/date';
 
 interface HabitHeatmapProps {
@@ -12,6 +15,8 @@ interface HabitHeatmapProps {
   startDate: string;
   today: string;
   checkIns: readonly string[];
+  checkInValues?: Readonly<Record<string, number>>;
+  goalHistory?: readonly GoalHistoryEntry[];
   colorCssVar: string;
   scrollTrigger?: number;
   pulseDate?: string | null;
@@ -20,15 +25,15 @@ interface HabitHeatmapProps {
 
 const FIXED_DAY_LABELS = ['Sen', '', 'Rab', '', 'Jum', '', 'Min'] as const;
 
-function getDetailStatusLabel(state: HeatmapCell['state']): string {
-  switch (state) {
-    case 'checked':
-      return 'Selesai';
-    case 'pre-start':
-      return 'Sebelum tanggal mulai';
-    default:
-      return 'Belum selesai';
+function getDetailStatusLabel(cell: HeatmapCell): string {
+  if (cell.state === 'pre-start') {
+    return 'Sebelum tanggal mulai';
   }
+  if (cell.habitType === 'count') {
+    const unitText = cell.unit ? ` ${cell.unit}` : '';
+    return `${formatIndonesianNumber(cell.value)}/${formatIndonesianNumber(cell.target)}${unitText}`;
+  }
+  return cell.state === 'checked' ? 'Selesai' : 'Belum selesai';
 }
 
 const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
@@ -36,16 +41,15 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
   startDate,
   today,
   checkIns,
+  checkInValues,
+  goalHistory,
   colorCssVar,
   scrollTrigger = 0,
   pulseDate = null,
   pulseKey = 0,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [selectedCell, setSelectedCell] = useState<{
-    date: string;
-    state: HeatmapCell['state'];
-  } | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const grid = useMemo(() => {
     const windowRange =
@@ -58,8 +62,10 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
       habitStartDate: startDate,
       today,
       checkIns,
+      checkInValues,
+      goalHistory,
     });
-  }, [variant, startDate, today, checkIns]);
+  }, [variant, startDate, today, checkIns, checkInValues, goalHistory]);
 
   const monthLabelByCol = useMemo(() => {
     const map = new Map<number, string>();
@@ -69,8 +75,16 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
     return map;
   }, [grid.monthLabels]);
 
+  const selectedCell = useMemo(
+    () =>
+      selectedDate
+        ? (grid.cells.find((c) => c.date === selectedDate) ?? null)
+        : null,
+    [grid.cells, selectedDate],
+  );
+
   useEffect(() => {
-    setSelectedCell(null);
+    setSelectedDate(null);
   }, [startDate, today]);
 
   useEffect(() => {
@@ -99,12 +113,9 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
           aria-label="Heatmap konsistensi habit 6 bulan terakhir"
         >
           {grid.cells.map((cell) => {
-            const isChecked = cell.state === 'checked';
-            const fill = isChecked
-              ? colorCssVar
-              : 'var(--sw-heatmap-empty)';
+            const fill = getHeatmapLevelFill(cell.level, colorCssVar);
             const isPulsing =
-              isChecked && pulseKey > 0 && pulseDate === cell.date;
+              cell.level === 4 && pulseKey > 0 && pulseDate === cell.date;
 
             return (
               <rect
@@ -163,9 +174,12 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
                     }
 
                     const isToday = cell.date === today;
-                    const isChecked = cell.state === 'checked';
                     const isPreStart = cell.state === 'pre-start';
-                    const statusLabel = getDetailStatusLabel(cell.state);
+                    const statusLabel = getDetailStatusLabel(cell);
+                    const cellFill =
+                      !isPreStart && cell.level > 0
+                        ? getHeatmapLevelFill(cell.level, colorCssVar)
+                        : undefined;
 
                     return (
                       <button
@@ -173,17 +187,10 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
                         type="button"
                         className={`sw-detail-cell${isPreStart ? ' is-pre-start' : ''}${isToday ? ' is-today' : ''}`}
                         style={
-                          isChecked
-                            ? { backgroundColor: colorCssVar }
-                            : undefined
+                          cellFill ? { backgroundColor: cellFill } : undefined
                         }
                         aria-label={`${formatReadableLocalDate(cell.date)}, ${statusLabel}`}
-                        onClick={() =>
-                          setSelectedCell({
-                            date: cell.date,
-                            state: cell.state,
-                          })
-                        }
+                        onClick={() => setSelectedDate(cell.date)}
                       />
                     );
                   })}
@@ -196,7 +203,7 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
 
       <p className="sw-detail-cell-info" aria-live="polite">
         {selectedCell
-          ? `${formatReadableLocalDate(selectedCell.date)} — ${getDetailStatusLabel(selectedCell.state)}`
+          ? `${formatReadableLocalDate(selectedCell.date)} · ${getDetailStatusLabel(selectedCell)}`
           : 'Ketuk kotak untuk melihat tanggalnya.'}
       </p>
     </div>

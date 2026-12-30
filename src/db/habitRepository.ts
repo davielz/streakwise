@@ -1,30 +1,49 @@
 import type { capSQLiteSet } from '@capacitor-community/sqlite';
 import {
   normalizeDaysOfWeek,
+  normalizeHabitTimes,
   parseDaysOfWeek,
   resolveFrequencyUpdateAction,
   serializeDaysOfWeek,
+  toGoalConfig,
 } from '../services/habitForm';
 import { buildClosePausePlan } from '../services/pauses';
 import {
   buildSilentCelebrationRows,
   type BadgeCelebrationRow,
 } from '../services/celebrations';
+import {
+  DEFAULT_GOAL_CONFIG,
+  MAX_CHECK_IN_VALUE,
+  getCompletedDates,
+  getEffectiveGoalOnDate,
+  resolveCheckInValueAfterGoalChange,
+  resolveGoalUpdateAction,
+  roundToTwoDecimals,
+} from '../services/goals';
+import { fillV3DefaultsForTables } from '../services/migrationDefaults';
 import type {
   BackupDatabaseTables,
   BadgeCelebrationBackupRow,
   CheckInBackupRow,
   FrequencyHistoryBackupRow,
+  GoalHistoryBackupRow,
   HabitBackupRow,
+  HabitTimeBackupRow,
   PauseBackupRow,
   SettingBackupRow,
 } from '../services/backup';
 import type {
+  CheckMode,
   FrequencyConfig,
   FrequencyHistoryEntry,
   FrequencyType,
+  GoalConfig,
+  GoalHistoryEntry,
   HabitColorKey,
   HabitFormInput,
+  HabitTime,
+  HabitType,
   HabitWithMeta,
   Pause,
   PauseType,
@@ -40,9 +59,27 @@ interface HabitRow {
   description: string | null;
   start_date: string;
   reminder_time: string | null;
+  check_mode?: CheckMode | null;
+  reminder_enabled?: number | null;
+  reminder_offset_min?: number | null;
   created_at: string;
   archived_at: string | null;
   total_repetitions?: number;
+}
+
+interface GoalHistoryRow {
+  id: string;
+  habit_id: string;
+  effective_from: string;
+  habit_type: HabitType;
+  target: number;
+  unit: string | null;
+}
+
+interface HabitTimeRow {
+  id: string;
+  habit_id: string;
+  time: string;
 }
 
 interface FrequencyHistoryRow {
@@ -57,6 +94,7 @@ interface FrequencyHistoryRow {
 interface CheckInRow {
   habit_id: string;
   date: string;
+  value?: number | null;
 }
 
 interface PauseRow {
@@ -116,16 +154,79 @@ async function getFrequencyHistoryMap(
   return map;
 }
 
-async function getCheckInsMap(
+async function getGoalHistoryMap(
   habitIds: readonly string[],
-): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
+): Promise<Map<string, GoalHistoryEntry[]>> {
+  const map = new Map<string, GoalHistoryEntry[]>();
   if (habitIds.length === 0) return map;
 
   const db = await getDatabase();
   const placeholders = habitIds.map(() => '?').join(', ');
   const result = await db.query(
-    `SELECT habit_id, date
+    `SELECT id, habit_id, effective_from, habit_type, target, unit
+     FROM goal_history
+     WHERE habit_id IN (${placeholders})
+     ORDER BY effective_from ASC, id ASC`,
+    [...habitIds],
+  );
+
+  for (const raw of (result.values ?? []) as GoalHistoryRow[]) {
+    const entry: GoalHistoryEntry = {
+      id: raw.id,
+      habitId: raw.habit_id,
+      effectiveFrom: raw.effective_from,
+      habitType: raw.habit_type,
+      target: roundToTwoDecimals(Number(raw.target ?? 1)),
+      unit: raw.unit ?? null,
+    };
+    const list = map.get(entry.habitId) ?? [];
+    list.push(entry);
+    map.set(entry.habitId, list);
+  }
+
+  return map;
+}
+
+async function getHabitTimesMap(
+  habitIds: readonly string[],
+): Promise<Map<string, HabitTime[]>> {
+  const map = new Map<string, HabitTime[]>();
+  if (habitIds.length === 0) return map;
+
+  const db = await getDatabase();
+  const placeholders = habitIds.map(() => '?').join(', ');
+  const result = await db.query(
+    `SELECT id, habit_id, time
+     FROM habit_times
+     WHERE habit_id IN (${placeholders})
+     ORDER BY time ASC, id ASC`,
+    [...habitIds],
+  );
+
+  for (const raw of (result.values ?? []) as HabitTimeRow[]) {
+    const entry: HabitTime = {
+      id: raw.id,
+      habitId: raw.habit_id,
+      time: raw.time,
+    };
+    const list = map.get(entry.habitId) ?? [];
+    list.push(entry);
+    map.set(entry.habitId, list);
+  }
+
+  return map;
+}
+
+async function getCheckInValuesMap(
+  habitIds: readonly string[],
+): Promise<Map<string, Record<string, number>>> {
+  const map = new Map<string, Record<string, number>>();
+  if (habitIds.length === 0) return map;
+
+  const db = await getDatabase();
+  const placeholders = habitIds.map(() => '?').join(', ');
+  const result = await db.query(
+    `SELECT habit_id, date, value
      FROM check_ins
      WHERE habit_id IN (${placeholders})
      ORDER BY date ASC`,
@@ -133,9 +234,14 @@ async function getCheckInsMap(
   );
 
   for (const raw of (result.values ?? []) as CheckInRow[]) {
-    const list = map.get(raw.habit_id) ?? [];
-    list.push(raw.date);
-    map.set(raw.habit_id, list);
+    const val =
+      typeof raw.value === 'number' && Number.isFinite(raw.value)
+        ? roundToTwoDecimals(raw.value)
+        : 1;
+    if (val <= 0) continue;
+    const record = map.get(raw.habit_id) ?? {};
+    record[raw.date] = val;
+    map.set(raw.habit_id, record);
   }
 
   return map;
@@ -175,17 +281,24 @@ async function getPausesMap(
 
 async function hydrateHabits(rows: HabitRow[]): Promise<HabitWithMeta[]> {
   const ids = rows.map((r) => r.id);
-  const [freqMap, checkInsMap, pausesMap] = await Promise.all([
-    getFrequencyHistoryMap(ids),
-    getCheckInsMap(ids),
-    getPausesMap(ids),
-  ]);
+  const [freqMap, goalMap, timesMap, checkInValuesMap, pausesMap] =
+    await Promise.all([
+      getFrequencyHistoryMap(ids),
+      getGoalHistoryMap(ids),
+      getHabitTimesMap(ids),
+      getCheckInValuesMap(ids),
+      getPausesMap(ids),
+    ]);
 
   return rows.map((row) => {
     const history = freqMap.get(row.id) ?? [];
-    const checkIns = checkInsMap.get(row.id) ?? [];
+    const goalHistory = goalMap.get(row.id) ?? [];
+    const habitTimes = timesMap.get(row.id) ?? [];
+    const checkInValues = checkInValuesMap.get(row.id) ?? {};
+    const completedDates = getCompletedDates(goalHistory, checkInValues);
     const pauses = pausesMap.get(row.id) ?? [];
     const latest = history[history.length - 1];
+    const latestGoal = goalHistory[goalHistory.length - 1];
     const currentFrequency: FrequencyConfig = latest
       ? {
           frequencyType: latest.frequencyType,
@@ -197,6 +310,13 @@ async function hydrateHabits(rows: HabitRow[]): Promise<HabitWithMeta[]> {
           daysOfWeek: [],
           timesPerWeek: 0,
         };
+    const currentGoal: GoalConfig = latestGoal
+      ? {
+          habitType: latestGoal.habitType,
+          target: latestGoal.target,
+          unit: latestGoal.unit,
+        }
+      : DEFAULT_GOAL_CONFIG;
 
     return {
       id: row.id,
@@ -206,13 +326,20 @@ async function hydrateHabits(rows: HabitRow[]): Promise<HabitWithMeta[]> {
       description: row.description,
       startDate: row.start_date,
       reminderTime: row.reminder_time,
+      checkMode: row.check_mode === 'total' ? 'total' : 'add_one',
+      reminderEnabled: Boolean(row.reminder_enabled),
+      reminderOffsetMin: Number(row.reminder_offset_min ?? 0),
       createdAt: row.created_at,
       archivedAt: row.archived_at,
+      currentGoal,
+      goalHistory,
+      habitTimes,
       currentFrequency,
       frequencyHistory: history,
-      checkIns,
+      checkIns: completedDates,
+      checkInValues,
       pauses,
-      totalRepetitions: checkIns.length,
+      totalRepetitions: completedDates.length,
     };
   });
 }
@@ -366,6 +493,8 @@ export const habitRepository = {
     await db.run('DELETE FROM check_ins WHERE habit_id = ?', [habitId]);
     await db.run('DELETE FROM pauses WHERE habit_id = ?', [habitId]);
     await db.run('DELETE FROM frequency_history WHERE habit_id = ?', [habitId]);
+    await db.run('DELETE FROM goal_history WHERE habit_id = ?', [habitId]);
+    await db.run('DELETE FROM habit_times WHERE habit_id = ?', [habitId]);
     await db.run('DELETE FROM habits WHERE id = ?', [habitId]);
     await persistWebStore();
   },
@@ -461,9 +590,9 @@ export const habitRepository = {
       isNowChecked = false;
     } else {
       await db.run(
-        `INSERT OR IGNORE INTO check_ins (id, habit_id, date)
-         VALUES (?, ?, ?)`,
-        [generateId('chk'), habitId, date],
+        `INSERT OR IGNORE INTO check_ins (id, habit_id, date, value)
+         VALUES (?, ?, ?, ?)`,
+        [generateId('chk'), habitId, date, 1],
       );
       isNowChecked = true;
     }
@@ -472,18 +601,122 @@ export const habitRepository = {
     return isNowChecked;
   },
 
+  /**
+   * Mengganti nilai check-in pada (habitId, date). Nilai <= 0 menghapus baris check_ins.
+   */
+  async setCheckInValue(
+    habitId: string,
+    date: string,
+    rawValue: number,
+  ): Promise<number> {
+    const db = await getDatabase();
+    const clamped = roundToTwoDecimals(
+      Math.min(MAX_CHECK_IN_VALUE, Math.max(0, rawValue)),
+    );
+
+    if (clamped <= 0) {
+      await db.run('DELETE FROM check_ins WHERE habit_id = ? AND date = ?', [
+        habitId,
+        date,
+      ]);
+    } else {
+      await db.run(
+        `INSERT INTO check_ins (id, habit_id, date, value)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(habit_id, date) DO UPDATE SET value = excluded.value`,
+        [generateId('chk'), habitId, date, clamped],
+      );
+    }
+
+    await persistWebStore();
+    return clamped;
+  },
+
+  /**
+   * Menambah/mengurangi nilai check-in secara atomik untuk ketukan cepat (PRD 4.6a).
+   * Nilai selalu dibatasi [0, MAX_CHECK_IN_VALUE] dan dihapus saat <= 0.
+   */
+  async adjustCheckInValue(
+    habitId: string,
+    date: string,
+    delta: number,
+  ): Promise<number> {
+    const db = await getDatabase();
+    const safeDelta = roundToTwoDecimals(delta);
+    let nextValue = 0;
+
+    if (safeDelta > 0) {
+      const insertVal = Math.min(MAX_CHECK_IN_VALUE, safeDelta);
+      await db.run(
+        `INSERT INTO check_ins (id, habit_id, date, value)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(habit_id, date)
+         DO UPDATE SET value = ROUND(MIN(?, value + ?), 2)`,
+        [
+          generateId('chk'),
+          habitId,
+          date,
+          insertVal,
+          MAX_CHECK_IN_VALUE,
+          safeDelta,
+        ],
+      );
+      const res = await db.query(
+        'SELECT value FROM check_ins WHERE habit_id = ? AND date = ?',
+        [habitId, date],
+      );
+      const row = res.values?.[0] as { value?: number } | undefined;
+      nextValue = row ? roundToTwoDecimals(Number(row.value ?? 0)) : 0;
+    } else if (safeDelta < 0) {
+      const res = await db.query(
+        'SELECT value FROM check_ins WHERE habit_id = ? AND date = ?',
+        [habitId, date],
+      );
+      const row = res.values?.[0] as { value?: number } | undefined;
+      const current = row ? roundToTwoDecimals(Number(row.value ?? 0)) : 0;
+      nextValue = roundToTwoDecimals(Math.max(0, current + safeDelta));
+      if (nextValue <= 0) {
+        await db.run('DELETE FROM check_ins WHERE habit_id = ? AND date = ?', [
+          habitId,
+          date,
+        ]);
+        nextValue = 0;
+      } else {
+        await db.run(
+          'UPDATE check_ins SET value = ? WHERE habit_id = ? AND date = ?',
+          [nextValue, habitId, date],
+        );
+      }
+    } else {
+      const res = await db.query(
+        'SELECT value FROM check_ins WHERE habit_id = ? AND date = ?',
+        [habitId, date],
+      );
+      const row = res.values?.[0] as { value?: number } | undefined;
+      nextValue = row ? roundToTwoDecimals(Number(row.value ?? 0)) : 0;
+    }
+
+    await persistWebStore();
+    return nextValue;
+  },
+
   async createHabit(input: HabitFormInput): Promise<string> {
     const db = await getDatabase();
     const habitId = generateId('habit');
     const freqId = generateId('freq');
     const createdAt = getLocalDateTimeString();
     const description = input.description.trim() || null;
-    const reminderTime = input.reminderTime.trim() || null;
+    const reminderTime = null;
     const freq = toFrequencyConfig(input);
+    const goal = toGoalConfig(input);
+    const habitTimes = normalizeHabitTimes(input.habitTimes);
+    const timesToSave = habitTimes.length > 0 ? habitTimes : ['09:00'];
+    const reminderEnabledInt = input.reminderEnabled ? 1 : 0;
+    const reminderOffsetMin = Math.max(0, Math.round(input.reminderOffsetMin || 0));
 
     await db.run(
-      `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, created_at, archived_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, check_mode, reminder_enabled, reminder_offset_min, created_at, archived_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
       [
         habitId,
         input.name.trim(),
@@ -492,6 +725,9 @@ export const habitRepository = {
         description,
         input.startDate,
         reminderTime,
+        input.checkMode,
+        reminderEnabledInt,
+        reminderOffsetMin,
         createdAt,
       ],
     );
@@ -511,6 +747,27 @@ export const habitRepository = {
       ],
     );
 
+    await db.run(
+      `INSERT INTO goal_history (id, habit_id, effective_from, habit_type, target, unit)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        generateId('goal'),
+        habitId,
+        input.startDate,
+        goal.habitType,
+        goal.target,
+        goal.unit,
+      ],
+    );
+
+    for (const time of timesToSave) {
+      await db.run(
+        `INSERT OR IGNORE INTO habit_times (id, habit_id, time)
+         VALUES (?, ?, ?)`,
+        [generateId('time'), habitId, time],
+      );
+    }
+
     await persistWebStore();
     return habitId;
   },
@@ -519,8 +776,8 @@ export const habitRepository = {
     const db = await getDatabase();
     const today = getTodayLocalDate();
     const description = input.description.trim() || null;
-    const reminderTime = input.reminderTime.trim() || null;
     const nextFreq = toFrequencyConfig(input);
+    const nextGoal = toGoalConfig(input);
 
     const existingResult = await db.query(
       'SELECT start_date FROM habits WHERE id = ?',
@@ -533,9 +790,32 @@ export const habitRepository = {
       throw new Error('Habit tidak ditemukan.');
     }
 
+    const [freqMap, goalMap, todayCheckRes] = await Promise.all([
+      getFrequencyHistoryMap([id]),
+      getGoalHistoryMap([id]),
+      db.query('SELECT value FROM check_ins WHERE habit_id = ? AND date = ?', [
+        id,
+        today,
+      ]),
+    ]);
+    const history = freqMap.get(id) ?? [];
+    const goalHistory = goalMap.get(id) ?? [];
+    const prevGoal = getEffectiveGoalOnDate(goalHistory, today);
+    const todayCheckRow = todayCheckRes.values?.[0] as
+      | { value?: number | null }
+      | undefined;
+    const currentTodayValue = todayCheckRow
+      ? roundToTwoDecimals(Number(todayCheckRow.value ?? 1))
+      : 0;
+
+    const reminderEnabledInt = input.reminderEnabled ? 1 : 0;
+    const reminderOffsetMin = Math.max(0, Math.round(input.reminderOffsetMin || 0));
+    const normalizedTimes = normalizeHabitTimes(input.habitTimes);
+    const timesToSave = normalizedTimes.length > 0 ? normalizedTimes : ['09:00'];
+
     await db.run(
       `UPDATE habits
-       SET name = ?, icon = ?, color = ?, description = ?, start_date = ?, reminder_time = ?
+       SET name = ?, icon = ?, color = ?, description = ?, start_date = ?, check_mode = ?, reminder_enabled = ?, reminder_offset_min = ?
        WHERE id = ?`,
       [
         input.name.trim(),
@@ -543,22 +823,88 @@ export const habitRepository = {
         input.color,
         description,
         input.startDate,
-        reminderTime,
+        input.checkMode,
+        reminderEnabledInt,
+        reminderOffsetMin,
         id,
       ],
     );
 
-    const freqMap = await getFrequencyHistoryMap([id]);
-    const history = freqMap.get(id) ?? [];
-
-    // Jika start_date diubah, sesuaikan effective_from pada entri frekuensi pertama.
-    if (history.length > 0 && existingRow.start_date !== input.startDate) {
-      const earliest = history[0];
+    await db.run('DELETE FROM habit_times WHERE habit_id = ?', [id]);
+    for (const time of timesToSave) {
       await db.run(
-        'UPDATE frequency_history SET effective_from = ? WHERE id = ?',
-        [input.startDate, earliest.id],
+        `INSERT OR IGNORE INTO habit_times (id, habit_id, time)
+         VALUES (?, ?, ?)`,
+        [generateId('time'), id, time],
       );
-      earliest.effectiveFrom = input.startDate;
+    }
+
+    // Jika start_date diubah, sesuaikan effective_from pada entri frekuensi dan target pertama.
+    if (existingRow.start_date !== input.startDate) {
+      if (history.length > 0) {
+        const earliest = history[0];
+        await db.run(
+          'UPDATE frequency_history SET effective_from = ? WHERE id = ?',
+          [input.startDate, earliest.id],
+        );
+        earliest.effectiveFrom = input.startDate;
+      }
+      if (goalHistory.length > 0) {
+        const earliestGoal = goalHistory[0];
+        await db.run(
+          'UPDATE goal_history SET effective_from = ? WHERE id = ?',
+          [input.startDate, earliestGoal.id],
+        );
+        earliestGoal.effectiveFrom = input.startDate;
+      }
+    }
+
+    const goalAction = resolveGoalUpdateAction(goalHistory, nextGoal, today);
+    if (goalAction.type === 'update') {
+      await db.run(
+        `UPDATE goal_history
+         SET habit_type = ?, target = ?, unit = ?
+         WHERE id = ?`,
+        [nextGoal.habitType, nextGoal.target, nextGoal.unit, goalAction.entryId],
+      );
+    } else if (goalAction.type === 'insert') {
+      await db.run(
+        `INSERT INTO goal_history (id, habit_id, effective_from, habit_type, target, unit)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          generateId('goal'),
+          id,
+          goalAction.effectiveFrom,
+          nextGoal.habitType,
+          nextGoal.target,
+          nextGoal.unit,
+        ],
+      );
+    }
+
+    // Sesuaikan nilai check-in HARI INI sesuai tabel PRD 6.3 (hari lampau tidak berubah).
+    const todayResolution = resolveCheckInValueAfterGoalChange({
+      prevGoal,
+      nextGoal,
+      currentValue: currentTodayValue,
+    });
+    if (
+      todayResolution.changeKind !== 'none' &&
+      todayResolution.changeKind !== 'target_only'
+    ) {
+      if (todayResolution.nextValue === null) {
+        await db.run('DELETE FROM check_ins WHERE habit_id = ? AND date = ?', [
+          id,
+          today,
+        ]);
+      } else {
+        await db.run(
+          `INSERT INTO check_ins (id, habit_id, date, value)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(habit_id, date) DO UPDATE SET value = excluded.value`,
+          [generateId('chk'), id, today, todayResolution.nextValue],
+        );
+      }
     }
 
     const action = resolveFrequencyUpdateAction(history, nextFreq, today);
@@ -624,6 +970,8 @@ export const habitRepository = {
       freqsRes,
       settingsRes,
       celebrationsRes,
+      habitTimesRes,
+      goalHistoryRes,
     ] = await Promise.all([
       db.query('SELECT * FROM habits ORDER BY created_at ASC, id ASC'),
       db.query('SELECT * FROM check_ins ORDER BY date ASC, id ASC'),
@@ -635,6 +983,8 @@ export const habitRepository = {
       db.query(
         'SELECT * FROM badge_celebrations ORDER BY celebrated_at ASC, habit_id ASC, badge_key ASC',
       ),
+      db.query('SELECT * FROM habit_times ORDER BY time ASC, id ASC'),
+      db.query('SELECT * FROM goal_history ORDER BY effective_from ASC, id ASC'),
     ]);
 
     return {
@@ -645,84 +995,137 @@ export const habitRepository = {
       settings: (settingsRes.values ?? []) as SettingBackupRow[],
       badge_celebrations: (celebrationsRes.values ??
         []) as BadgeCelebrationBackupRow[],
+      habit_times: (habitTimesRes.values ?? []) as HabitTimeBackupRow[],
+      goal_history: (goalHistoryRes.values ?? []) as GoalHistoryBackupRow[],
     };
   },
 
   /**
-   * Mengganti seluruh isi database dalam satu transaksi atomik (rollback bila gagal).
+   * Mengganti isi database untuk modul yang ada dalam satu transaksi atomik (rollback bila gagal).
+   * Jika `modules` tidak diisi, seluruh modul (`habits` dan `settings`) diganti.
    */
-  async replaceAllData(data: BackupDatabaseTables): Promise<void> {
+  async replaceAllData(
+    data: BackupDatabaseTables,
+    modules: readonly ('habits' | 'settings')[] = ['habits', 'settings'],
+  ): Promise<void> {
     const db = await getDatabase();
-    const statements: capSQLiteSet[] = [
-      { statement: 'DELETE FROM badge_celebrations', values: [] },
-      { statement: 'DELETE FROM check_ins', values: [] },
-      { statement: 'DELETE FROM pauses', values: [] },
-      { statement: 'DELETE FROM frequency_history', values: [] },
-      { statement: 'DELETE FROM habits', values: [] },
-      { statement: 'DELETE FROM settings', values: [] },
-    ];
+    const includeHabits = modules.includes('habits');
+    const includeSettings = modules.includes('settings');
+    const statements: capSQLiteSet[] = [];
 
-    for (const h of data.habits) {
-      statements.push({
-        statement: `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, created_at, archived_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        values: [
-          h.id,
-          h.name,
-          h.icon,
-          h.color,
-          h.description,
-          h.start_date,
-          h.reminder_time,
-          h.created_at,
-          h.archived_at,
-        ],
-      });
+    if (includeHabits) {
+      const normalized = fillV3DefaultsForTables(
+        {
+          habits: data.habits,
+          check_ins: data.check_ins,
+          goal_history: data.goal_history,
+          habit_times: data.habit_times,
+        },
+        generateId,
+      );
+
+      statements.push(
+        { statement: 'DELETE FROM badge_celebrations', values: [] },
+        { statement: 'DELETE FROM check_ins', values: [] },
+        { statement: 'DELETE FROM pauses', values: [] },
+        { statement: 'DELETE FROM frequency_history', values: [] },
+        { statement: 'DELETE FROM goal_history', values: [] },
+        { statement: 'DELETE FROM habit_times', values: [] },
+        { statement: 'DELETE FROM habits', values: [] },
+      );
+
+      for (const h of normalized.habits) {
+        statements.push({
+          statement: `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, check_mode, reminder_enabled, reminder_offset_min, created_at, archived_at)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          values: [
+            h.id,
+            h.name,
+            h.icon,
+            h.color,
+            h.description,
+            h.start_date,
+            h.reminder_time,
+            h.check_mode,
+            h.reminder_enabled,
+            h.reminder_offset_min,
+            h.created_at,
+            h.archived_at,
+          ],
+        });
+      }
+
+      for (const c of normalized.check_ins) {
+        statements.push({
+          statement: `INSERT INTO check_ins (id, habit_id, date, value) VALUES (?, ?, ?, ?)`,
+          values: [c.id, c.habit_id, c.date, c.value],
+        });
+      }
+
+      for (const g of normalized.goal_history) {
+        statements.push({
+          statement: `INSERT INTO goal_history (id, habit_id, effective_from, habit_type, target, unit)
+                      VALUES (?, ?, ?, ?, ?, ?)`,
+          values: [
+            g.id,
+            g.habit_id,
+            g.effective_from,
+            g.habit_type,
+            g.target,
+            g.unit,
+          ],
+        });
+      }
+
+      for (const t of normalized.habit_times) {
+        statements.push({
+          statement: `INSERT INTO habit_times (id, habit_id, time) VALUES (?, ?, ?)`,
+          values: [t.id, t.habit_id, t.time],
+        });
+      }
+
+      for (const p of data.pauses) {
+        statements.push({
+          statement: `INSERT INTO pauses (id, habit_id, type, start_date, end_date) VALUES (?, ?, ?, ?, ?)`,
+          values: [p.id, p.habit_id, p.type, p.start_date, p.end_date],
+        });
+      }
+
+      for (const f of data.frequency_history) {
+        statements.push({
+          statement: `INSERT INTO frequency_history (id, habit_id, effective_from, frequency_type, days_of_week, times_per_week)
+                      VALUES (?, ?, ?, ?, ?, ?)`,
+          values: [
+            f.id,
+            f.habit_id,
+            f.effective_from,
+            f.frequency_type,
+            f.days_of_week,
+            f.times_per_week,
+          ],
+        });
+      }
+
+      for (const bc of data.badge_celebrations ?? []) {
+        statements.push({
+          statement: `INSERT OR IGNORE INTO badge_celebrations (habit_id, badge_key, celebrated_at)
+                      VALUES (?, ?, ?)`,
+          values: [bc.habit_id, bc.badge_key, bc.celebrated_at],
+        });
+      }
     }
 
-    for (const c of data.check_ins) {
-      statements.push({
-        statement: `INSERT INTO check_ins (id, habit_id, date) VALUES (?, ?, ?)`,
-        values: [c.id, c.habit_id, c.date],
-      });
+    if (includeSettings) {
+      statements.push({ statement: 'DELETE FROM settings', values: [] });
+      for (const s of data.settings) {
+        statements.push({
+          statement: `INSERT INTO settings (key, value) VALUES (?, ?)`,
+          values: [s.key, s.value],
+        });
+      }
     }
 
-    for (const p of data.pauses) {
-      statements.push({
-        statement: `INSERT INTO pauses (id, habit_id, type, start_date, end_date) VALUES (?, ?, ?, ?, ?)`,
-        values: [p.id, p.habit_id, p.type, p.start_date, p.end_date],
-      });
-    }
-
-    for (const f of data.frequency_history) {
-      statements.push({
-        statement: `INSERT INTO frequency_history (id, habit_id, effective_from, frequency_type, days_of_week, times_per_week)
-                    VALUES (?, ?, ?, ?, ?, ?)`,
-        values: [
-          f.id,
-          f.habit_id,
-          f.effective_from,
-          f.frequency_type,
-          f.days_of_week,
-          f.times_per_week,
-        ],
-      });
-    }
-
-    for (const s of data.settings) {
-      statements.push({
-        statement: `INSERT INTO settings (key, value) VALUES (?, ?)`,
-        values: [s.key, s.value],
-      });
-    }
-
-    for (const bc of data.badge_celebrations ?? []) {
-      statements.push({
-        statement: `INSERT OR IGNORE INTO badge_celebrations (habit_id, badge_key, celebrated_at)
-                    VALUES (?, ?, ?)`,
-        values: [bc.habit_id, bc.badge_key, bc.celebrated_at],
-      });
-    }
+    if (statements.length === 0) return;
 
     await db.executeSet(statements, true);
     await persistWebStore();

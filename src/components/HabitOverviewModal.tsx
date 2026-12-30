@@ -21,7 +21,13 @@ import {
   pencilOutline,
   shareSocialOutline,
 } from 'ionicons/icons';
-import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
+import {
+  HABIT_COLOR_MAP,
+  formatReminderOffsetLabel,
+  formatTimeDisplayId,
+  getHabitIconSrc,
+} from '../constants/habitOptions';
+import { formatCheckModeLabel, formatGoalSummary } from '../services/goals';
 import { formatFrequencySummary } from '../services/habitForm';
 import {
   evaluateHabitMilestones,
@@ -55,6 +61,7 @@ interface HabitOverviewModalProps {
   onClose: () => void;
   onEdit: (habit: HabitWithMeta) => void;
   onToggleDate: (habitId: string, date: string) => void;
+  onSetDateValue?: (habitId: string, date: string, value: number) => void;
   onEditDatesDone?: (habitId: string) => void;
   onSnooze: (habitId: string, startDate: string, endDate: string) => Promise<void>;
   onEndSnooze: (habitId: string) => Promise<void>;
@@ -71,6 +78,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   onClose,
   onEdit,
   onToggleDate,
+  onSetDateValue,
   onEditDatesDone,
   onSnooze,
   onEndSnooze,
@@ -154,6 +162,8 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
     return calculateHabitStats({
       startDate: habit.startDate,
       checkIns: habit.checkIns,
+      checkInValues: habit.checkInValues,
+      goalHistory: habit.goalHistory,
       frequencyHistory: habit.frequencyHistory,
       pauses: habit.pauses,
       today,
@@ -275,6 +285,8 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                 startDate={habit.startDate}
                 today={today}
                 checkIns={habit.checkIns}
+                checkInValues={habit.checkInValues}
+                goalHistory={habit.goalHistory}
                 colorCssVar={colorOption.cssVar}
                 scrollTrigger={heatmapScrollTrigger}
               />
@@ -290,6 +302,30 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                   <span className="sw-info-label">Deskripsi</span>
                   <span className="sw-info-value">{habit.description}</span>
                 </div>
+              )}
+              <div className="sw-info-row">
+                <span className="sw-info-label">Tipe</span>
+                <span className="sw-info-value">
+                  {habit.currentGoal.habitType === 'count'
+                    ? 'Hitungan'
+                    : 'Ya/Tidak'}
+                </span>
+              </div>
+              {habit.currentGoal.habitType === 'count' && (
+                <>
+                  <div className="sw-info-row">
+                    <span className="sw-info-label">Target</span>
+                    <span className="sw-info-value">
+                      {formatGoalSummary(habit.currentGoal)}
+                    </span>
+                  </div>
+                  <div className="sw-info-row">
+                    <span className="sw-info-label">Cara check</span>
+                    <span className="sw-info-value">
+                      {formatCheckModeLabel(habit.checkMode)}
+                    </span>
+                  </div>
+                </>
               )}
               <div className="sw-info-row">
                 <span className="sw-info-label">Frekuensi</span>
@@ -310,9 +346,23 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                 </span>
               </div>
               <div className="sw-info-row">
+                <span className="sw-info-label">Waktu kebiasaan</span>
+                <span className="sw-info-value">
+                  {habit.habitTimes.length > 0
+                    ? [...habit.habitTimes]
+                        .map((t) => t.time)
+                        .sort()
+                        .map(formatTimeDisplayId)
+                        .join(', ')
+                    : '09.00'}
+                </span>
+              </div>
+              <div className="sw-info-row">
                 <span className="sw-info-label">Pengingat</span>
                 <span className="sw-info-value">
-                  {habit.reminderTime ?? 'Tidak ada'}
+                  {habit.reminderEnabled
+                    ? `Aktif · ${formatReminderOffsetLabel(habit.reminderOffsetMin)}`
+                    : 'Mati'}
                 </span>
               </div>
             </div>
@@ -458,11 +508,20 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
       <EditDatesModal
         isOpen={isEditDatesOpen}
         habitName={habit.name}
+        habitIcon={habit.icon}
+        habitColor={habit.color}
         startDate={habit.startDate}
         today={today}
         checkIns={habit.checkIns}
+        checkInValues={habit.checkInValues}
+        goalHistory={habit.goalHistory}
         colorCssVar={colorOption.cssVar}
         onToggleDate={(date) => onToggleDate(habit.id, date)}
+        onSetDateValue={
+          onSetDateValue
+            ? (date, value) => onSetDateValue(habit.id, date, value)
+            : undefined
+        }
         onClose={() => {
           setIsEditDatesOpen(false);
           onEditDatesDone?.(habit.id);
