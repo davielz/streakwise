@@ -9,7 +9,8 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
-import { ellipseOutline, flameOutline, trophyOutline } from 'ionicons/icons';
+import { trophyOutline } from 'ionicons/icons';
+import MilestoneBadge from '../components/MilestoneBadge';
 import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
 import { evaluateHabitMilestones } from '../services/milestones';
 import { getAchievedMilestones } from '../services/progress';
@@ -68,39 +69,26 @@ const MilestonesPage: React.FC = () => {
                 Diraih ({achieved.length})
               </h2>
               <div className="sw-card-surface sw-recent-milestones">
-                {achieved.map((item) => {
-                  const colorOption =
-                    HABIT_COLOR_MAP[item.habitColor] ?? HABIT_COLOR_MAP.orange;
-                  return (
-                    <div key={item.key} className="sw-recent-milestone-row">
-                      <span
-                        className="sw-milestone-icon"
-                        style={{
-                          backgroundColor: colorOption.cssVar,
-                          color: '#17100E',
-                        }}
-                        aria-hidden="true"
-                      >
-                        <IonIcon
-                          icon={
-                            item.category === 'streak'
-                              ? flameOutline
-                              : trophyOutline
-                          }
-                        />
+                {achieved.map((item) => (
+                  <div key={item.key} className="sw-recent-milestone-row">
+                    <MilestoneBadge
+                      badgeId={item.badgeId}
+                      name={item.badgeName}
+                      achieved
+                      size="sm"
+                      showLabel={false}
+                    />
+                    <div className="sw-habit-info">
+                      <span className="sw-ranking-name">{item.badgeName}</span>
+                      <span className="sw-caption">
+                        {item.habitName} · target {item.target}
+                        {item.achievedDate
+                          ? ` · ${formatReadableLocalDate(item.achievedDate)}`
+                          : ''}
                       </span>
-                      <div className="sw-habit-info">
-                        <span className="sw-ranking-name">{item.badgeName}</span>
-                        <span className="sw-caption">
-                          {item.habitName} · target {item.target}
-                          {item.achievedDate
-                            ? ` · ${formatReadableLocalDate(item.achievedDate)}`
-                            : ''}
-                        </span>
-                      </div>
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             </section>
 
@@ -132,37 +120,20 @@ const MilestonesPage: React.FC = () => {
                         {evaluation.totalAchieved}/{evaluation.totalBadges}
                       </span>
                     </div>
-                    <div className="sw-milestone-grid">
+                    <div className="sw-badge-grid-all">
                       {badges.map((badge) => (
-                        <div
+                        <MilestoneBadge
                           key={badge.id}
-                          className={`sw-milestone-badge${badge.achieved ? ' is-achieved' : ''}`}
-                        >
-                          <span
-                            className="sw-milestone-icon"
-                            style={
-                              badge.achieved
-                                ? {
-                                    backgroundColor: colorOption.cssVar,
-                                    color: '#17100E',
-                                  }
-                                : undefined
-                            }
-                            aria-hidden="true"
-                          >
-                            <IonIcon
-                              icon={
-                                badge.achieved
-                                  ? badge.category === 'streak'
-                                    ? flameOutline
-                                    : trophyOutline
-                                  : ellipseOutline
-                              }
-                            />
-                          </span>
-                          <span className="sw-milestone-name">{badge.name}</span>
-                          <span className="sw-milestone-target">{badge.target}</span>
-                        </div>
+                          badgeId={badge.id}
+                          name={badge.name}
+                          achieved={badge.achieved}
+                          subtitle={
+                            badge.achieved
+                              ? 'Diraih'
+                              : `${badge.target} ${badge.category === 'streak' ? 'hari' : 'repetisi'}`
+                          }
+                          size="md"
+                        />
                       ))}
                     </div>
                   </div>

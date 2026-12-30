@@ -1,12 +1,4 @@
 import type { capSQLiteSet } from '@capacitor-community/sqlite';
-import type {
-  BackupDatabaseTables,
-  CheckInBackupRow,
-  FrequencyHistoryBackupRow,
-  HabitBackupRow,
-  PauseBackupRow,
-  SettingBackupRow,
-} from '../services/backup';
 import {
   normalizeDaysOfWeek,
   parseDaysOfWeek,
@@ -14,6 +6,19 @@ import {
   serializeDaysOfWeek,
 } from '../services/habitForm';
 import { buildClosePausePlan } from '../services/pauses';
+import {
+  buildSilentCelebrationRows,
+  type BadgeCelebrationRow,
+} from '../services/celebrations';
+import type {
+  BackupDatabaseTables,
+  BadgeCelebrationBackupRow,
+  CheckInBackupRow,
+  FrequencyHistoryBackupRow,
+  HabitBackupRow,
+  PauseBackupRow,
+  SettingBackupRow,
+} from '../services/backup';
 import type {
   FrequencyConfig,
   FrequencyHistoryEntry,
@@ -357,10 +362,82 @@ export const habitRepository = {
 
   async deleteHabit(habitId: string): Promise<void> {
     const db = await getDatabase();
+    await db.run('DELETE FROM badge_celebrations WHERE habit_id = ?', [habitId]);
     await db.run('DELETE FROM check_ins WHERE habit_id = ?', [habitId]);
     await db.run('DELETE FROM pauses WHERE habit_id = ?', [habitId]);
     await db.run('DELETE FROM frequency_history WHERE habit_id = ?', [habitId]);
     await db.run('DELETE FROM habits WHERE id = ?', [habitId]);
+    await persistWebStore();
+  },
+
+  async getCelebratedBadgeKeys(habitId: string): Promise<Set<string>> {
+    const db = await getDatabase();
+    const result = await db.query(
+      'SELECT badge_key FROM badge_celebrations WHERE habit_id = ?',
+      [habitId],
+    );
+    const keys = new Set<string>();
+    for (const row of (result.values ?? []) as { badge_key: string }[]) {
+      keys.add(row.badge_key);
+    }
+    return keys;
+  },
+
+  async recordBadgeCelebrations(rows: readonly BadgeCelebrationRow[]): Promise<void> {
+    if (rows.length === 0) return;
+    const db = await getDatabase();
+    const statements: capSQLiteSet[] = rows.map((row) => ({
+      statement: `INSERT OR IGNORE INTO badge_celebrations (habit_id, badge_key, celebrated_at)
+                  VALUES (?, ?, ?)`,
+      values: [row.habit_id, row.badge_key, row.celebrated_at],
+    }));
+    await db.executeSet(statements, true);
+    await persistWebStore();
+  },
+
+  async recordAllAchievedBadgesSilently(today: string): Promise<void> {
+    const db = await getDatabase();
+    const result = await db.query('SELECT * FROM habits');
+    const allHabits = await hydrateHabits((result.values ?? []) as HabitRow[]);
+    const rows = buildSilentCelebrationRows(
+      allHabits,
+      today,
+      getLocalDateTimeString(),
+    );
+    if (rows.length > 0) {
+      await habitRepository.recordBadgeCelebrations(rows);
+    }
+  },
+
+  /**
+   * Backfill satu kali selama loading screen setelah migrasi ke skema v2 (PRD 13.1).
+   * Mencatat semua badge lama yang sudah diraih tanpa perayaan dalam satu transaksi.
+   */
+  async ensureBadgeCelebrationsSeeded(today: string): Promise<void> {
+    const seeded = await habitRepository.getSetting('badge_celebrations_seeded_v2');
+    if (seeded === '1') return;
+
+    const db = await getDatabase();
+    const result = await db.query('SELECT * FROM habits');
+    const allHabits = await hydrateHabits((result.values ?? []) as HabitRow[]);
+    const rows = buildSilentCelebrationRows(
+      allHabits,
+      today,
+      getLocalDateTimeString(),
+    );
+
+    const statements: capSQLiteSet[] = rows.map((row) => ({
+      statement: `INSERT OR IGNORE INTO badge_celebrations (habit_id, badge_key, celebrated_at)
+                  VALUES (?, ?, ?)`,
+      values: [row.habit_id, row.badge_key, row.celebrated_at],
+    }));
+    statements.push({
+      statement: `INSERT INTO settings (key, value) VALUES (?, ?)
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      values: ['badge_celebrations_seeded_v2', '1'],
+    });
+
+    await db.executeSet(statements, true);
     await persistWebStore();
   },
 
@@ -540,16 +617,25 @@ export const habitRepository = {
 
   async exportAllData(): Promise<BackupDatabaseTables> {
     const db = await getDatabase();
-    const [habitsRes, checkInsRes, pausesRes, freqsRes, settingsRes] =
-      await Promise.all([
-        db.query('SELECT * FROM habits ORDER BY created_at ASC, id ASC'),
-        db.query('SELECT * FROM check_ins ORDER BY date ASC, id ASC'),
-        db.query('SELECT * FROM pauses ORDER BY start_date ASC, id ASC'),
-        db.query(
-          'SELECT * FROM frequency_history ORDER BY effective_from ASC, id ASC',
-        ),
-        db.query('SELECT * FROM settings ORDER BY key ASC'),
-      ]);
+    const [
+      habitsRes,
+      checkInsRes,
+      pausesRes,
+      freqsRes,
+      settingsRes,
+      celebrationsRes,
+    ] = await Promise.all([
+      db.query('SELECT * FROM habits ORDER BY created_at ASC, id ASC'),
+      db.query('SELECT * FROM check_ins ORDER BY date ASC, id ASC'),
+      db.query('SELECT * FROM pauses ORDER BY start_date ASC, id ASC'),
+      db.query(
+        'SELECT * FROM frequency_history ORDER BY effective_from ASC, id ASC',
+      ),
+      db.query('SELECT * FROM settings ORDER BY key ASC'),
+      db.query(
+        'SELECT * FROM badge_celebrations ORDER BY celebrated_at ASC, habit_id ASC, badge_key ASC',
+      ),
+    ]);
 
     return {
       habits: (habitsRes.values ?? []) as HabitBackupRow[],
@@ -557,6 +643,8 @@ export const habitRepository = {
       pauses: (pausesRes.values ?? []) as PauseBackupRow[],
       frequency_history: (freqsRes.values ?? []) as FrequencyHistoryBackupRow[],
       settings: (settingsRes.values ?? []) as SettingBackupRow[],
+      badge_celebrations: (celebrationsRes.values ??
+        []) as BadgeCelebrationBackupRow[],
     };
   },
 
@@ -566,6 +654,7 @@ export const habitRepository = {
   async replaceAllData(data: BackupDatabaseTables): Promise<void> {
     const db = await getDatabase();
     const statements: capSQLiteSet[] = [
+      { statement: 'DELETE FROM badge_celebrations', values: [] },
       { statement: 'DELETE FROM check_ins', values: [] },
       { statement: 'DELETE FROM pauses', values: [] },
       { statement: 'DELETE FROM frequency_history', values: [] },
@@ -624,6 +713,14 @@ export const habitRepository = {
       statements.push({
         statement: `INSERT INTO settings (key, value) VALUES (?, ?)`,
         values: [s.key, s.value],
+      });
+    }
+
+    for (const bc of data.badge_celebrations ?? []) {
+      statements.push({
+        statement: `INSERT OR IGNORE INTO badge_celebrations (habit_id, badge_key, celebrated_at)
+                    VALUES (?, ?, ?)`,
+        values: [bc.habit_id, bc.badge_key, bc.celebrated_at],
       });
     }
 

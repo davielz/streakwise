@@ -3,6 +3,7 @@ import {
   REPETITION_MILESTONES,
   STREAK_MILESTONES,
   evaluateHabitMilestones,
+  getCompactTrackBadges,
 } from './milestones';
 
 describe('evaluateHabitMilestones (pure logic)', () => {
@@ -105,5 +106,30 @@ describe('evaluateHabitMilestones (pure logic)', () => {
     const after = evaluateHabitMilestones({ totalRepetitions: 9, bestStreak: 6 });
     expect(after.repetitions.badges[1].achieved).toBe(false);
     expect(after.streak.badges[1].achieved).toBe(false);
+  });
+
+  it('builds compact Overview badge list for none, partial, and all achieved', () => {
+    const none = evaluateHabitMilestones({ totalRepetitions: 0, bestStreak: 0 });
+    expect(getCompactTrackBadges(none.repetitions.badges).map((b) => b.name)).toEqual([
+      'First Step',
+    ]);
+    expect(getCompactTrackBadges(none.streak.badges).map((b) => b.name)).toEqual([
+      'Spark',
+    ]);
+
+    const partial = evaluateHabitMilestones({ totalRepetitions: 14, bestStreak: 5 });
+    expect(getCompactTrackBadges(partial.repetitions.badges).map((b) => b.name)).toEqual([
+      'First Step',
+      'Trailblazer',
+      'Hill Climber',
+    ]);
+    expect(getCompactTrackBadges(partial.streak.badges).map((b) => b.name)).toEqual([
+      'Spark',
+      'Kindling',
+    ]);
+
+    const all = evaluateHabitMilestones({ totalRepetitions: 400, bestStreak: 400 });
+    expect(getCompactTrackBadges(all.repetitions.badges)).toHaveLength(7);
+    expect(getCompactTrackBadges(all.streak.badges)).toHaveLength(6);
   });
 });

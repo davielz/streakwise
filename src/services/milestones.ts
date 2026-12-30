@@ -80,6 +80,20 @@ function evaluateTrack(
 }
 
 /**
+ * Daftar badge ringkas untuk Overview (PRD 8.2):
+ * badge yang sudah diraih (urut naik) ditambah satu target berikutnya.
+ */
+export function getCompactTrackBadges(
+  badges: readonly EvaluatedMilestone[],
+): EvaluatedMilestone[] {
+  const achieved = badges
+    .filter((b) => b.achieved)
+    .sort((a, b) => a.target - b.target);
+  const nextTarget = badges.find((b) => !b.achieved) ?? null;
+  return nextTarget ? [...achieved, nextTarget] : achieved;
+}
+
+/**
  * Menghitung status milestone per habit dari statistik riwayat.
  * Badge streak memakai `bestStreak` agar tetap tersimpan walaupun streak saat ini putus,
  * dan otomatis dihitung ulang jika riwayat dikoreksi (uncheck).

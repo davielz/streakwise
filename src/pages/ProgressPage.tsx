@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   IonButton,
   IonContent,
@@ -7,13 +7,9 @@ import {
   IonPage,
   IonSegment,
   IonSegmentButton,
+  useIonViewDidEnter,
 } from '@ionic/react';
-import {
-  arrowForwardOutline,
-  flameOutline,
-  statsChartOutline,
-  trophyOutline,
-} from 'ionicons/icons';
+import { arrowForwardOutline } from 'ionicons/icons';
 import {
   Bar,
   BarChart,
@@ -25,7 +21,14 @@ import {
 } from 'recharts';
 import AppHeader from '../components/AppHeader';
 import CombinedHeatmap from '../components/CombinedHeatmap';
+import MilestoneBadge from '../components/MilestoneBadge';
+import {
+  MountainStatIcon,
+  ProgressRingIcon,
+  SunPeakIcon,
+} from '../components/StatIcons';
 import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
+import { useAnimatedNumber, useReducedMotion } from '../services/motion';
 import {
   calculateProgressSummary,
   getAchievedMilestones,
@@ -41,10 +44,97 @@ const PERIOD_TITLE: Record<ProgressPeriod, string> = {
   year: 'Tahun ini',
 };
 
+const STAT_ANIM_MS = 700;
+
+interface ProgressSummaryCardsProps {
+  completed: number;
+  successRate: number | null;
+  perfectDays: number;
+  animKey: string;
+}
+
+const ProgressSummaryCards: React.FC<ProgressSummaryCardsProps> = ({
+  completed,
+  successRate,
+  perfectDays,
+  animKey,
+}) => {
+  const reducedMotion = useReducedMotion();
+  const [ready, setReady] = useState(reducedMotion);
+
+  const animatedCompleted = useAnimatedNumber(completed, STAT_ANIM_MS, 0);
+  const animatedRate = useAnimatedNumber(successRate ?? 0, STAT_ANIM_MS, 0);
+  const animatedPerfect = useAnimatedNumber(perfectDays, STAT_ANIM_MS, 0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setReady(true);
+      return;
+    }
+    setReady(false);
+    const rafId = window.requestAnimationFrame(() => {
+      setReady(true);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [animKey, reducedMotion]);
+
+  const hasRate = successRate !== null;
+  const ringPercent = hasRate && ready ? (successRate ?? 0) : 0;
+
+  return (
+    <section
+      key={animKey}
+      className="sw-progress-summary-grid"
+      aria-label="Ringkasan progres"
+    >
+      <div className="sw-stat-box">
+        <MountainStatIcon className="sw-progress-stat-icon" />
+        <span className="sw-stat-value sw-stat-num">{animatedCompleted}</span>
+        <span className="sw-stat-label">Selesai</span>
+      </div>
+      <div className="sw-stat-box">
+        <ProgressRingIcon percent={ringPercent} className="sw-progress-stat-icon" />
+        <span className="sw-stat-value sw-stat-num">
+          {hasRate ? formatSuccessRate(animatedRate) : '–'}
+        </span>
+        <span className="sw-stat-label">Keberhasilan</span>
+      </div>
+      <div className="sw-stat-box">
+        <SunPeakIcon className="sw-progress-stat-icon" />
+        <span className="sw-stat-value sw-stat-highlight sw-stat-num">
+          {animatedPerfect}
+        </span>
+        <span className="sw-stat-label">Hari sempurna</span>
+      </div>
+    </section>
+  );
+};
+
 const ProgressPage: React.FC = () => {
   const habits = useHabitStore((s) => s.habits);
   const today = useHabitStore((s) => s.today);
+  const reducedMotion = useReducedMotion();
   const [period, setPeriod] = useState<ProgressPeriod>('week');
+  const [enterKey, setEnterKey] = useState(1);
+  const [barsReady, setBarsReady] = useState(reducedMotion);
+
+  useIonViewDidEnter(() => {
+    setEnterKey((n) => n + 1);
+  });
+
+  const periodAnimKey = `${enterKey}-${period}`;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setBarsReady(true);
+      return;
+    }
+    setBarsReady(false);
+    const rafId = window.requestAnimationFrame(() => {
+      setBarsReady(true);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [periodAnimKey, reducedMotion]);
 
   const summary = useMemo(
     () => calculateProgressSummary(habits, period, today),
@@ -61,12 +151,8 @@ const ProgressPage: React.FC = () => {
       <AppHeader />
       <IonContent fullscreen>
         {!summary.hasAnyCheckIn ? (
-          <div className="sw-empty-state">
-            <IonIcon
-              icon={statsChartOutline}
-              className="sw-empty-icon"
-              aria-hidden="true"
-            />
+          <div key={enterKey} className="sw-empty-state sw-empty-reveal">
+            <SunPeakIcon className="sw-progress-empty-icon" />
             <h1 className="sw-empty-title">Progres</h1>
             <p className="sw-empty-subtitle">
               Check habit pertamamu untuk melihat progres
@@ -95,25 +181,14 @@ const ProgressPage: React.FC = () => {
               </IonSegmentButton>
             </IonSegment>
 
-            {/* 2. Kartu ringkasan */}
-            <section className="sw-progress-summary-grid" aria-label="Ringkasan progres">
-              <div className="sw-stat-box">
-                <span className="sw-stat-value">{summary.completed}</span>
-                <span className="sw-stat-label">Selesai</span>
-              </div>
-              <div className="sw-stat-box">
-                <span className="sw-stat-value">
-                  {formatSuccessRate(summary.successRate)}
-                </span>
-                <span className="sw-stat-label">Keberhasilan</span>
-              </div>
-              <div className="sw-stat-box">
-                <span className="sw-stat-value sw-stat-highlight">
-                  {summary.perfectDays}
-                </span>
-                <span className="sw-stat-label">Hari sempurna</span>
-              </div>
-            </section>
+            {/* 2. Kartu ringkasan (re-animate saat masuk tab & ganti waktu) */}
+            <ProgressSummaryCards
+              key={periodAnimKey}
+              completed={summary.completed}
+              successRate={summary.successRate}
+              perfectDays={summary.perfectDays}
+              animKey={periodAnimKey}
+            />
 
             {/* 3. Grafik batang (Recharts) */}
             <section className="sw-overview-section">
@@ -123,6 +198,7 @@ const ProgressPage: React.FC = () => {
               <div className="sw-card-surface sw-chart-wrap">
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart
+                    key={periodAnimKey}
                     data={summary.barData}
                     margin={{ top: 8, right: 4, left: -24, bottom: 0 }}
                   >
@@ -159,17 +235,24 @@ const ProgressPage: React.FC = () => {
                       dataKey="value"
                       fill="var(--sw-primary)"
                       radius={[6, 6, 0, 0]}
+                      isAnimationActive={!reducedMotion}
+                      animationDuration={650}
+                      animationEasing="ease-out"
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </section>
 
-            {/* 4. Heatmap gabungan */}
+            {/* 4. Heatmap gabungan (gelombang hanya saat masuk tab, bukan ganti waktu) */}
             <section className="sw-overview-section">
               <h2 className="sw-section-heading">Heatmap gabungan (12 bulan)</h2>
               <div className="sw-card-surface">
-                <CombinedHeatmap habits={habits} today={today} />
+                <CombinedHeatmap
+                  habits={habits}
+                  today={today}
+                  scrollTrigger={enterKey}
+                />
                 <div className="sw-heatmap-legend" aria-hidden="true">
                   <span className="sw-caption">Sedikit</span>
                   {[0, 1, 2, 3, 4].map((lvl) => (
@@ -191,11 +274,24 @@ const ProgressPage: React.FC = () => {
                   const colorOption =
                     HABIT_COLOR_MAP[item.color] ?? HABIT_COLOR_MAP.orange;
                   const iconSrc = getHabitIconSrc(item.icon);
-                  const barWidth = item.successRate ?? 0;
+                  const barWidth = barsReady ? (item.successRate ?? 0) : 0;
+                  const medalClass =
+                    idx === 0
+                      ? ' sw-medal-1'
+                      : idx === 1
+                        ? ' sw-medal-2'
+                        : idx === 2
+                          ? ' sw-medal-3'
+                          : '';
 
                   return (
-                    <div key={item.habitId} className="sw-ranking-row">
-                      <span className="sw-ranking-pos">{idx + 1}</span>
+                    <div key={`${periodAnimKey}-${item.habitId}`} className="sw-ranking-row">
+                      <span
+                        className={`sw-ranking-pos${medalClass}`}
+                        aria-label={`Peringkat ${idx + 1}`}
+                      >
+                        {idx + 1}
+                      </span>
                       <span
                         className="sw-ranking-icon"
                         style={{
@@ -215,9 +311,9 @@ const ProgressPage: React.FC = () => {
                         </div>
                         <div className="sw-milestone-progress">
                           <div
-                            className="sw-milestone-progress-fill"
+                            className="sw-milestone-progress-fill sw-bar-scale sw-ranking-bar-anim"
                             style={{
-                              width: `${barWidth}%`,
+                              transform: `scaleX(${barWidth / 100})`,
                               backgroundColor: colorOption.cssVar,
                             }}
                           />
@@ -229,7 +325,7 @@ const ProgressPage: React.FC = () => {
               </div>
             </section>
 
-            {/* 6. Milestone terbaru + Lihat semua */}
+            {/* 6. Milestone terbaru + Lihat semua (animasi hanya saat masuk tab) */}
             <section className="sw-overview-section">
               <div className="sw-overview-heatmap-bar">
                 <h2 className="sw-section-heading">Milestone terbaru</h2>
@@ -243,43 +339,34 @@ const ProgressPage: React.FC = () => {
                   <IonIcon slot="end" icon={arrowForwardOutline} aria-hidden="true" />
                 </IonButton>
               </div>
-              <div className="sw-card-surface sw-recent-milestones">
+              <div key={enterKey} className="sw-card-surface sw-recent-milestones">
                 {latestMilestones.length === 0 ? (
                   <p className="sw-caption">Belum ada milestone diraih.</p>
                 ) : (
-                  latestMilestones.map((item) => {
-                    const colorOption =
-                      HABIT_COLOR_MAP[item.habitColor] ?? HABIT_COLOR_MAP.orange;
-                    return (
-                      <div key={item.key} className="sw-recent-milestone-row">
-                        <span
-                          className="sw-milestone-icon"
-                          style={{
-                            backgroundColor: colorOption.cssVar,
-                            color: '#17100E',
-                          }}
-                          aria-hidden="true"
-                        >
-                          <IonIcon
-                            icon={
-                              item.category === 'streak'
-                                ? flameOutline
-                                : trophyOutline
-                            }
-                          />
+                  latestMilestones.map((item, idx) => (
+                    <div
+                      key={item.key}
+                      className="sw-recent-milestone-row sw-milestone-pop"
+                      style={{ animationDelay: `${idx * 60}ms` }}
+                    >
+                      <MilestoneBadge
+                        badgeId={item.badgeId}
+                        name={item.badgeName}
+                        achieved
+                        size="sm"
+                        showLabel={false}
+                      />
+                      <div className="sw-habit-info">
+                        <span className="sw-ranking-name">{item.badgeName}</span>
+                        <span className="sw-caption">
+                          {item.habitName}
+                          {item.achievedDate
+                            ? ` · ${formatReadableLocalDate(item.achievedDate)}`
+                            : ''}
                         </span>
-                        <div className="sw-habit-info">
-                          <span className="sw-ranking-name">{item.badgeName}</span>
-                          <span className="sw-caption">
-                            {item.habitName}
-                            {item.achievedDate
-                              ? ` · ${formatReadableLocalDate(item.achievedDate)}`
-                              : ''}
-                          </span>
-                        </div>
                       </div>
-                    );
-                  })
+                    </div>
+                  ))
                 )}
               </div>
             </section>
