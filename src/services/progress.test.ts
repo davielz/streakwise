@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HabitWithMeta } from '../types/habit';
+import { datesToCheckInValues } from './goals';
 import {
   buildCombinedHeatmap,
   calculateDailySummary,
@@ -21,6 +22,17 @@ function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
     },
   ];
   const checkIns = overrides.checkIns ?? [];
+  const checkInValues = overrides.checkInValues ?? datesToCheckInValues(checkIns);
+  const goalHistory = overrides.goalHistory ?? [
+    {
+      id: 'g1',
+      habitId: overrides.id ?? 'h1',
+      effectiveFrom: startDate,
+      habitType: 'yes_no',
+      target: 1,
+      unit: null,
+    },
+  ];
   return {
     id: 'h1',
     name: 'Baca',
@@ -29,8 +41,20 @@ function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
     description: null,
     startDate,
     reminderTime: null,
+    checkMode: 'add_one',
+    reminderEnabled: false,
+    reminderOffsetMin: 0,
     createdAt: `${startDate}T08:00:00`,
     archivedAt: null,
+    currentGoal: {
+      habitType: goalHistory[goalHistory.length - 1].habitType,
+      target: goalHistory[goalHistory.length - 1].target,
+      unit: goalHistory[goalHistory.length - 1].unit,
+    },
+    goalHistory,
+    habitTimes: [
+      { id: 't1', habitId: overrides.id ?? 'h1', time: '09:00' },
+    ],
     currentFrequency: {
       frequencyType: frequencyHistory[0].frequencyType,
       daysOfWeek: frequencyHistory[0].daysOfWeek,
@@ -38,6 +62,7 @@ function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
     },
     frequencyHistory,
     checkIns,
+    checkInValues,
     pauses: [],
     totalRepetitions: checkIns.length,
     ...overrides,
@@ -195,7 +220,7 @@ describe('calculateDailySummary (PRD 4.3)', () => {
     });
 
     const partial = calculateDailySummary(
-      [{ ...h1, checkIns: [today] }, h2],
+      [{ ...h1, checkIns: [today], checkInValues: { [today]: 1 } }, h2],
       today,
       today,
     );
@@ -209,7 +234,10 @@ describe('calculateDailySummary (PRD 4.3)', () => {
     });
 
     const full = calculateDailySummary(
-      [{ ...h1, checkIns: [today] }, { ...h2, checkIns: [today] }],
+      [
+        { ...h1, checkIns: [today], checkInValues: { [today]: 1 } },
+        { ...h2, checkIns: [today], checkInValues: { [today]: 1 } },
+      ],
       today,
       today,
     );

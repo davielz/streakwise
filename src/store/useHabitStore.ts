@@ -2,17 +2,33 @@ import { create } from 'zustand';
 import { habitRepository } from '../db/habitRepository';
 import { syncHabitNotifications } from '../services/notifications';
 import { resolveSelectedDateAfterRollover } from '../services/schedule';
-import type { BackupDatabaseTables } from '../services/backup';
+import type {
+  BackupDatabaseTables,
+  BackupModuleName,
+} from '../services/backup';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 import {
   buildSilentCelebrationRows,
   findNewCelebrations,
   type CelebrationItem,
 } from '../services/celebrations';
+import {
+  MAX_CHECK_IN_VALUE,
+  getCheckInValueOnDate,
+  getCompletedDates,
+  getEffectiveGoalOnDate,
+  roundToTwoDecimals,
+} from '../services/goals';
 import { getLast7Days, getLocalDateTimeString, getTodayLocalDate } from '../utils/date';
 
 const SHOW_CARD_HEATMAP_KEY = 'show_card_heatmap';
 const NOTIFICATIONS_ENABLED_KEY = 'notifications_enabled';
+
+export interface CheckInWriteResult {
+  prevValue: number;
+  nextValue: number;
+  reachedTarget: boolean;
+}
 
 interface HabitStoreState {
   habits: HabitWithMeta[];
@@ -40,16 +56,31 @@ interface HabitStoreState {
     date: string,
     options?: { checkCelebrations?: boolean },
   ) => Promise<boolean>;
+  adjustCheckInValue: (
+    habitId: string,
+    date: string,
+    delta: number,
+    options?: { checkCelebrations?: boolean },
+  ) => Promise<CheckInWriteResult>;
+  setCheckInValue: (
+    habitId: string,
+    date: string,
+    value: number,
+    options?: { checkCelebrations?: boolean },
+  ) => Promise<CheckInWriteResult>;
   snoozeHabit: (habitId: string, startDate: string, endDate: string) => Promise<void>;
   endSnooze: (habitId: string) => Promise<void>;
   archiveHabit: (habitId: string) => Promise<void>;
   restoreHabit: (habitId: string) => Promise<void>;
   deleteHabit: (habitId: string) => Promise<void>;
-  replaceAllData: (data: BackupDatabaseTables) => Promise<void>;
+  replaceAllData: (
+    data: BackupDatabaseTables,
+    modules?: readonly BackupModuleName[],
+  ) => Promise<void>;
 }
 
 const initialToday = getTodayLocalDate();
-const toggleQueues = new Map<string, Promise<boolean>>();
+const checkInQueues = new Map<string, Promise<number>>();
 
 export const useHabitStore = create<HabitStoreState>((set, get) => ({
   habits: [],
@@ -189,8 +220,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   async createHabit(input) {
     const id = await habitRepository.createHabit(input);
     await get().loadHabits();
-    const hasReminder = Boolean(input.reminderTime.trim());
-    void get().syncNotifications(hasReminder && get().notificationsEnabled);
+    void get().syncNotifications(input.reminderEnabled && get().notificationsEnabled);
     return id;
   },
 
@@ -203,57 +233,152 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
         buildSilentCelebrationRows([updated], get().today, getLocalDateTimeString()),
       );
     }
-    const hasReminder = Boolean(input.reminderTime.trim());
-    void get().syncNotifications(hasReminder && get().notificationsEnabled);
+    void get().syncNotifications(input.reminderEnabled && get().notificationsEnabled);
   },
 
   async toggleCheckIn(habitId, date, options) {
+    const habit = get().habits.find((h) => h.id === habitId);
+    const current = habit ? getCheckInValueOnDate(habit.checkInValues, date) : 0;
+    const nextValue = current > 0 ? 0 : 1;
+    const result = await get().setCheckInValue(habitId, date, nextValue, options);
+    return result.nextValue > 0;
+  },
+
+  async adjustCheckInValue(habitId, date, delta, options) {
     const queueKey = `${habitId}:${date}`;
-    let optimisticChecked = false;
+    let prevValue = 0;
+    let optimisticValue = 0;
+    let reachedTarget = false;
 
     set((state) => ({
       habits: state.habits.map((h) => {
         if (h.id !== habitId) return h;
-        const alreadyChecked = h.checkIns.includes(date);
-        optimisticChecked = !alreadyChecked;
-        const nextCheckIns = alreadyChecked
-          ? h.checkIns.filter((d) => d !== date)
-          : [...h.checkIns, date].sort();
+        const goal = getEffectiveGoalOnDate(h.goalHistory, date);
+        prevValue = getCheckInValueOnDate(h.checkInValues, date);
+        optimisticValue = roundToTwoDecimals(
+          Math.min(MAX_CHECK_IN_VALUE, Math.max(0, prevValue + delta)),
+        );
+        reachedTarget =
+          goal.target > 0 && prevValue < goal.target && optimisticValue >= goal.target;
+        const nextValues = { ...h.checkInValues };
+        if (optimisticValue <= 0) {
+          delete nextValues[date];
+        } else {
+          nextValues[date] = optimisticValue;
+        }
+        const nextCompleted = getCompletedDates(h.goalHistory, nextValues);
         return {
           ...h,
-          checkIns: nextCheckIns,
-          totalRepetitions: nextCheckIns.length,
+          checkInValues: nextValues,
+          checkIns: nextCompleted,
+          totalRepetitions: nextCompleted.length,
         };
       }),
     }));
 
-    const prevTask = toggleQueues.get(queueKey) ?? Promise.resolve(false);
+    const prevTask = checkInQueues.get(queueKey) ?? Promise.resolve(prevValue);
     const nextTask = prevTask
-      .catch(() => false)
+      .catch(() => prevValue)
       .then(async () => {
         try {
-          const actualChecked = await habitRepository.toggleCheckIn(habitId, date);
-          return actualChecked;
+          return await habitRepository.adjustCheckInValue(habitId, date, delta);
         } catch (err) {
           await get().loadHabits().catch(() => {});
           throw err;
         }
       });
 
-    toggleQueues.set(queueKey, nextTask);
+    checkInQueues.set(queueKey, nextTask);
 
     try {
-      const actualChecked = await nextTask;
-      if (toggleQueues.get(queueKey) === nextTask && actualChecked !== optimisticChecked) {
-        await get().loadHabits();
+      const actualValue = await nextTask;
+      if (checkInQueues.get(queueKey) === nextTask) {
+        const latestHabit = get().habits.find((h) => h.id === habitId);
+        const latestOptimistic = latestHabit
+          ? getCheckInValueOnDate(latestHabit.checkInValues, date)
+          : 0;
+        if (actualValue !== latestOptimistic) {
+          await get().loadHabits();
+        }
       }
-      if (actualChecked && options?.checkCelebrations) {
+      if (reachedTarget && options?.checkCelebrations) {
         void get().checkAndCelebrateHabit(habitId).catch(() => {});
       }
-      return actualChecked;
+      return { prevValue, nextValue: actualValue, reachedTarget };
     } finally {
-      if (toggleQueues.get(queueKey) === nextTask) {
-        toggleQueues.delete(queueKey);
+      if (checkInQueues.get(queueKey) === nextTask) {
+        checkInQueues.delete(queueKey);
+      }
+    }
+  },
+
+  async setCheckInValue(habitId, date, rawValue, options) {
+    const queueKey = `${habitId}:${date}`;
+    let prevValue = 0;
+    const clampedValue = roundToTwoDecimals(
+      Math.min(MAX_CHECK_IN_VALUE, Math.max(0, rawValue)),
+    );
+    let reachedTarget = false;
+
+    set((state) => ({
+      habits: state.habits.map((h) => {
+        if (h.id !== habitId) return h;
+        const goal = getEffectiveGoalOnDate(h.goalHistory, date);
+        prevValue = getCheckInValueOnDate(h.checkInValues, date);
+        reachedTarget =
+          goal.target > 0 && prevValue < goal.target && clampedValue >= goal.target;
+        const nextValues = { ...h.checkInValues };
+        if (clampedValue <= 0) {
+          delete nextValues[date];
+        } else {
+          nextValues[date] = clampedValue;
+        }
+        const nextCompleted = getCompletedDates(h.goalHistory, nextValues);
+        return {
+          ...h,
+          checkInValues: nextValues,
+          checkIns: nextCompleted,
+          totalRepetitions: nextCompleted.length,
+        };
+      }),
+    }));
+
+    const prevTask = checkInQueues.get(queueKey) ?? Promise.resolve(prevValue);
+    const nextTask = prevTask
+      .catch(() => prevValue)
+      .then(async () => {
+        try {
+          return await habitRepository.setCheckInValue(
+            habitId,
+            date,
+            clampedValue,
+          );
+        } catch (err) {
+          await get().loadHabits().catch(() => {});
+          throw err;
+        }
+      });
+
+    checkInQueues.set(queueKey, nextTask);
+
+    try {
+      const actualValue = await nextTask;
+      if (checkInQueues.get(queueKey) === nextTask) {
+        const latestHabit = get().habits.find((h) => h.id === habitId);
+        const latestOptimistic = latestHabit
+          ? getCheckInValueOnDate(latestHabit.checkInValues, date)
+          : 0;
+        if (actualValue !== latestOptimistic) {
+          await get().loadHabits();
+        }
+      }
+      if (reachedTarget && options?.checkCelebrations) {
+        void get().checkAndCelebrateHabit(habitId).catch(() => {});
+      }
+      return { prevValue, nextValue: actualValue, reachedTarget };
+    } finally {
+      if (checkInQueues.get(queueKey) === nextTask) {
+        checkInQueues.delete(queueKey);
       }
     }
   },
@@ -306,9 +431,11 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     void get().syncNotifications(false);
   },
 
-  async replaceAllData(data) {
-    await habitRepository.replaceAllData(data);
-    await habitRepository.recordAllAchievedBadgesSilently(get().today);
+  async replaceAllData(data, modules = ['habits', 'settings']) {
+    await habitRepository.replaceAllData(data, modules);
+    if (modules.includes('habits')) {
+      await habitRepository.recordAllAchievedBadgesSilently(get().today);
+    }
     await get().loadHabits();
     void get().syncNotifications(false);
   },

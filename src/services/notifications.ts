@@ -5,6 +5,7 @@ import {
   Weekday,
   type LocalNotificationSchema,
 } from '@capacitor/local-notifications';
+import { formatTimeDisplayId } from '../constants/habitOptions';
 import type { HabitWithMeta, WeekdayNumber } from '../types/habit';
 import { parseLocalDate } from '../utils/date';
 import { getActiveSnooze } from './pauses';
@@ -17,6 +18,17 @@ export const REMINDER_CHANNEL_ID = 'streakwise-reminders';
  */
 export function mapToCapacitorWeekday(day: WeekdayNumber): Weekday {
   return (day === 7 ? Weekday.Sunday : day + 1) as Weekday;
+}
+
+/**
+ * Menggeser hari dalam minggu mundur sebanyak `dayOffset` hari (negatif = mundur).
+ */
+export function shiftWeekday(
+  day: WeekdayNumber,
+  dayOffset: number,
+): WeekdayNumber {
+  const zeroBased = (((day - 1 + dayOffset) % 7) + 7) % 7;
+  return (zeroBased + 1) as WeekdayNumber;
 }
 
 /**
@@ -44,8 +56,54 @@ export function parseReminderTime(
   };
 }
 
+/**
+ * Menghitung jam notifikasi setelah dikurangi `offsetMin` menit.
+ * Jika melewati tengah malam, `dayOffset` bernilai -1.
+ */
+export function computeReminderScheduleTime(
+  habitTime: string,
+  offsetMin: number,
+): { hour: number; minute: number; dayOffset: number } | null {
+  const parsed = parseReminderTime(habitTime);
+  if (!parsed) return null;
+  const safeOffset =
+    typeof offsetMin === 'number' && Number.isFinite(offsetMin)
+      ? Math.max(0, Math.round(offsetMin))
+      : 0;
+  const totalMin = parsed.hour * 60 + parsed.minute - safeOffset;
+  const dayOffset = Math.floor(totalMin / 1440);
+  const wrapped = ((totalMin % 1440) + 1440) % 1440;
+  return {
+    hour: Math.floor(wrapped / 60),
+    minute: wrapped % 60,
+    dayOffset,
+  };
+}
+
+/**
+ * Menyusun isi teks notifikasi sesuai PRD 6.6:
+ * - Tepat waktu: "Saatnya pukul 09.00"
+ * - Offset 60: "1 jam lagi, pukul 09.00"
+ * - Offset lain: "5 menit lagi, pukul 09.00"
+ */
+export function formatNotificationBody(
+  habitTime: string,
+  offsetMin: number,
+): string {
+  const displayTime = formatTimeDisplayId(habitTime);
+  if (offsetMin <= 0) {
+    return `Saatnya pukul ${displayTime}`;
+  }
+  if (offsetMin === 60) {
+    return `1 jam lagi, pukul ${displayTime}`;
+  }
+  return `${offsetMin} menit lagi, pukul ${displayTime}`;
+}
+
 export interface PlannedNotification {
   id: number;
+  habitId: string;
+  sourceTime: string;
   title: string;
   body: string;
   kind: 'daily' | 'weekday' | 'once_after_snooze';
@@ -56,12 +114,12 @@ export interface PlannedNotification {
 }
 
 /**
- * Fungsi murni menyusun daftar pengingat yang harus dijadwalkan (PRD 10):
+ * Fungsi murni menyusun daftar pengingat yang harus dijadwalkan (PRD 6.6):
  * - Nonaktif jika notificationsEnabled === false.
- * - Habit diarsipkan/tanpa reminderTime dilewati.
- * - "Setiap hari" dan "X kali seminggu" diingatkan setiap hari.
- * - "Hari tertentu" diingatkan pada hari terjadwal saja.
- * - Saat ditunda, pengingat berulang diganti sekali jalan sehari setelah penundaan berakhir.
+ * - Habit diarsipkan atau reminderEnabled === false dilewati.
+ * - "Setiap hari" dan "X kali seminggu" memakai satu jadwal harian per waktu.
+ * - "Hari tertentu" memakai jadwal mingguan per hari × per waktu (mundur bila lewat tengah malam).
+ * - Saat ditunda, semua waktu diganti pengingat sekali jalan setelah penundaan berakhir.
  */
 export function buildHabitNotificationPlans(
   habits: readonly HabitWithMeta[],
@@ -77,58 +135,87 @@ export function buildHabitNotificationPlans(
 
   const now = options.now ?? new Date();
   const plans: PlannedNotification[] = [];
+  const seenIds = new Set<number>();
+
+  const pushUnique = (plan: PlannedNotification) => {
+    if (seenIds.has(plan.id)) return;
+    seenIds.add(plan.id);
+    plans.push(plan);
+  };
 
   for (const habit of habits) {
     if (habit.archivedAt !== null) continue;
-    const time = parseReminderTime(habit.reminderTime);
-    if (!time) continue;
+    if (!habit.reminderEnabled) continue;
 
+    const times = [...new Set(habit.habitTimes.map((t) => t.time.trim()))]
+      .filter((t) => parseReminderTime(t) !== null)
+      .sort();
+    if (times.length === 0) continue;
+
+    const offsetMin = Math.max(0, Math.round(habit.reminderOffsetMin || 0));
     const title = habit.name;
-    const body = 'Waktunya menyelesaikan habit hari ini.';
     const activeSnooze = getActiveSnooze(habit.pauses, options.today);
 
-    if (activeSnooze && activeSnooze.endDate) {
-      const resumeDate = addDays(parseLocalDate(activeSnooze.endDate), 1);
-      resumeDate.setHours(time.hour, time.minute, 0, 0);
-      if (resumeDate.getTime() > now.getTime()) {
-        plans.push({
-          id: stableNotificationId(`${habit.id}:resume:${activeSnooze.endDate}`),
-          title,
-          body,
-          kind: 'once_after_snooze',
-          hour: time.hour,
-          minute: time.minute,
-          at: resumeDate,
-        });
-      }
-      continue;
-    }
+    for (const sourceTime of times) {
+      const shifted = computeReminderScheduleTime(sourceTime, offsetMin);
+      if (!shifted) continue;
+      const body = formatNotificationBody(sourceTime, offsetMin);
 
-    if (habit.currentFrequency.frequencyType === 'specific_days') {
-      const days = [...new Set(habit.currentFrequency.daysOfWeek)].sort(
-        (a, b) => a - b,
-      );
-      for (const day of days) {
-        plans.push({
-          id: stableNotificationId(`${habit.id}:day:${day}`),
+      if (activeSnooze && activeSnooze.endDate) {
+        const resumeDate = addDays(
+          parseLocalDate(activeSnooze.endDate),
+          1 + shifted.dayOffset,
+        );
+        resumeDate.setHours(shifted.hour, shifted.minute, 0, 0);
+        if (resumeDate.getTime() > now.getTime()) {
+          pushUnique({
+            id: stableNotificationId(
+              `${habit.id}:resume:${activeSnooze.endDate}:${sourceTime}`,
+            ),
+            habitId: habit.id,
+            sourceTime,
+            title,
+            body,
+            kind: 'once_after_snooze',
+            hour: shifted.hour,
+            minute: shifted.minute,
+            at: resumeDate,
+          });
+        }
+        continue;
+      }
+
+      if (habit.currentFrequency.frequencyType === 'specific_days') {
+        const days = [...new Set(habit.currentFrequency.daysOfWeek)].sort(
+          (a, b) => a - b,
+        );
+        for (const day of days) {
+          const targetDay = shiftWeekday(day, shifted.dayOffset);
+          pushUnique({
+            id: stableNotificationId(`${habit.id}:time:${sourceTime}:day:${targetDay}`),
+            habitId: habit.id,
+            sourceTime,
+            title,
+            body,
+            kind: 'weekday',
+            weekday: mapToCapacitorWeekday(targetDay),
+            hour: shifted.hour,
+            minute: shifted.minute,
+          });
+        }
+      } else {
+        // daily & times_per_week memakai satu jadwal harian per waktu
+        pushUnique({
+          id: stableNotificationId(`${habit.id}:time:${sourceTime}:daily`),
+          habitId: habit.id,
+          sourceTime,
           title,
           body,
-          kind: 'weekday',
-          weekday: mapToCapacitorWeekday(day),
-          hour: time.hour,
-          minute: time.minute,
+          kind: 'daily',
+          hour: shifted.hour,
+          minute: shifted.minute,
         });
       }
-    } else {
-      // daily & times_per_week diingatkan setiap hari
-      plans.push({
-        id: stableNotificationId(`${habit.id}:daily`),
-        title,
-        body,
-        kind: 'daily',
-        hour: time.hour,
-        minute: time.minute,
-      });
     }
   }
 

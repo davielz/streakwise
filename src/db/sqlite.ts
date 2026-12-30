@@ -50,8 +50,29 @@ async function runMigrations(db: SQLiteDBConnection): Promise<void> {
   );
 
   for (const migration of pending) {
-    await db.execute(migration.statements);
-    await db.execute(`PRAGMA user_version = ${migration.version};`);
+    await db.beginTransaction();
+    try {
+      await db.execute(migration.statements, false);
+      if (migration.migrateData) {
+        await migration.migrateData(
+          {
+            query: async (sql, values) => {
+              const res = await db.query(sql, values);
+              return (res.values ?? []) as Record<string, unknown>[];
+            },
+            run: async (sql, values) => {
+              await db.run(sql, values, false);
+            },
+          },
+          generateId,
+        );
+      }
+      await db.execute(`PRAGMA user_version = ${migration.version};`, false);
+      await db.commitTransaction();
+    } catch (err) {
+      await db.rollbackTransaction().catch(() => {});
+      throw err;
+    }
   }
 
   if (pending.length > 0 && Capacitor.getPlatform() === 'web') {
