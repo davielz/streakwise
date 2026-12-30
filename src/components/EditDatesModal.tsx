@@ -11,7 +11,12 @@ import {
   IonToolbar,
 } from '@ionic/react';
 import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons';
-import { WEEKDAYS } from '../constants/habitOptions';
+import {
+  HABIT_COLOR_MAP,
+  WEEKDAYS,
+  getContrastIconColor,
+} from '../constants/habitOptions';
+import { getHeatmapLevel, getHeatmapLevelFill } from '../services/heatmap';
 import { formatLocalDate, getWeekdayNumber, parseLocalDate } from '../utils/date';
 
 interface IonBackButtonEvent extends Event {
@@ -29,7 +34,6 @@ import {
   formatIndonesianNumber,
   getCheckInValueOnDate,
   getEffectiveGoalOnDate,
-  isHabitCompletedOnDate,
 } from '../services/goals';
 import TotalInputSheet from './TotalInputSheet';
 
@@ -203,13 +207,14 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
                 effectiveValues,
                 cell.date,
               );
-              const isChecked = isHabitCompletedOnDate(
-                goalHistory,
-                effectiveValues,
-                cell.date,
-              );
-              const isPartial =
-                !isChecked && cellGoal.habitType === 'count' && cellValue > 0;
+              const cellLevel =
+                cellGoal.habitType === 'yes_no'
+                  ? cellValue >= 1
+                    ? 4
+                    : 0
+                  : getHeatmapLevel(cellValue, cellGoal.target);
+              const isChecked = cellLevel === 4;
+              const isPartial = cellLevel > 0 && cellLevel < 4;
               const isToday = cell.date === today;
               const unitText = cellGoal.unit ? ` ${cellGoal.unit}` : '';
               const statusAria =
@@ -218,21 +223,29 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
                   : isChecked
                     ? ', selesai'
                     : '';
+              const colorHex =
+                HABIT_COLOR_MAP[habitColor]?.hex ?? HABIT_COLOR_MAP.orange.hex;
+              const cellStyle: React.CSSProperties | undefined =
+                cellLevel > 0
+                  ? {
+                      backgroundColor: getHeatmapLevelFill(
+                        cellLevel,
+                        colorCssVar,
+                      ),
+                      borderColor: isChecked
+                        ? colorCssVar
+                        : `color-mix(in oklab, ${colorCssVar} 55%, var(--sw-border))`,
+                      color: isChecked
+                        ? getContrastIconColor(colorHex)
+                        : 'var(--sw-text)',
+                    }
+                  : undefined;
               return (
                 <button
                   key={cell.date}
                   type="button"
                   className={`sw-month-cell${isChecked ? ' is-checked' : ''}${isPartial ? ' is-partial' : ''}${isToday ? ' is-today' : ''}`}
-                  style={
-                    isChecked
-                      ? { backgroundColor: colorCssVar, borderColor: colorCssVar }
-                      : isPartial
-                        ? {
-                            borderColor: colorCssVar,
-                            backgroundColor: `color-mix(in oklab, ${colorCssVar} 20%, transparent)`,
-                          }
-                        : undefined
-                  }
+                  style={cellStyle}
                   disabled={cell.disabled}
                   aria-label={`${cell.date}${statusAria}${cell.disabled ? ', terkunci' : ''}`}
                   aria-pressed={cellGoal.habitType === 'yes_no' ? isChecked : undefined}

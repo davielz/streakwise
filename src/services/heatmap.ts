@@ -1,13 +1,17 @@
 import {
   addDays,
-  addWeeks,
   endOfWeek,
   startOfWeek,
   subMonths,
 } from 'date-fns';
-import type { GoalHistoryEntry } from '../types/habit';
+import type { GoalHistoryEntry, HabitType } from '../types/habit';
 import { formatLocalDate, parseLocalDate } from '../utils/date';
-import { datesToCheckInValues, isHabitCompletedOnDate } from './goals';
+import {
+  datesToCheckInValues,
+  getCheckInValueOnDate,
+  getEffectiveGoalOnDate,
+  roundToTwoDecimals,
+} from './goals';
 
 const MONTH_SHORT_ID = [
   'Jan',
@@ -33,11 +37,61 @@ export type HeatmapCellState =
   | 'future'
   | 'outside';
 
+export type HeatmapLevel = 0 | 1 | 2 | 3 | 4;
+
 export interface HeatmapCell {
   date: string;
   row: number; // 0 = Sen .. 6 = Min
   col: number; // indeks minggu
   state: HeatmapCellState;
+  level: HeatmapLevel;
+  value: number;
+  target: number;
+  unit: string | null;
+  habitType: HabitType;
+}
+
+const LEVEL_EPSILON = 1e-9;
+
+/**
+ * Menghitung level kecerahan heatmap 0–4 sesuai PRD 4.7:
+ * - 0: r = 0
+ * - 1: 0 < r <= 1/3
+ * - 2: 1/3 < r <= 2/3
+ * - 3: 2/3 < r < 1
+ * - 4: r >= 1
+ */
+export function getHeatmapLevel(value: number, target: number): HeatmapLevel {
+  const safeVal = Number.isFinite(value) ? Math.max(0, roundToTwoDecimals(value)) : 0;
+  const safeTarget = Number.isFinite(target) ? Math.max(0, roundToTwoDecimals(target)) : 0;
+
+  if (safeVal <= 0 || safeTarget <= 0) return 0;
+  if (safeVal + LEVEL_EPSILON >= safeTarget) return 4;
+  if (safeVal * 3 <= safeTarget + LEVEL_EPSILON) return 1;
+  if (safeVal * 3 <= safeTarget * 2 + LEVEL_EPSILON) return 2;
+  return 3;
+}
+
+/**
+ * Mengembalikan warna CSS sel heatmap berdasarkan level 0–4 (PRD 4.7).
+ * Level 1–3 dicampur dengan warna sel kosong agar tetap kontras di tema Gelap dan Terang.
+ */
+export function getHeatmapLevelFill(
+  level: HeatmapLevel,
+  colorCssVar: string,
+): string {
+  switch (level) {
+    case 4:
+      return colorCssVar;
+    case 3:
+      return `color-mix(in oklab, ${colorCssVar} 72%, var(--sw-heatmap-empty))`;
+    case 2:
+      return `color-mix(in oklab, ${colorCssVar} 50%, var(--sw-heatmap-empty))`;
+    case 1:
+      return `color-mix(in oklab, ${colorCssVar} 30%, var(--sw-heatmap-empty))`;
+    default:
+      return 'var(--sw-heatmap-empty)';
+  }
 }
 
 export interface HeatmapMonthLabel {
@@ -84,39 +138,15 @@ export function getCardHeatmapWindow(today: string): HeatmapWindowRange {
 
 /**
  * Rentang heatmap detail di Overview (PRD 5.2):
- * - Mulai dari minggu tanggal mulai habit.
- * - Jika belum mencapai `minWeeks`, tambah minggu sebelumnya (kotak pudar).
- * - Dibatasi maksimal 12 bulan terakhir.
- * - Berakhir di Minggu minggu berjalan (tanpa minggu masa depan).
+ * Selalu 6 bulan ke belakang sampai Minggu minggu berjalan (tanpa minggu masa depan),
+ * sama dengan rentang heatmap card walau habit masih baru atau sudah > 6 bulan.
  */
 export function getDetailHeatmapWindow(
-  startDate: string,
+  _startDate: string,
   today: string,
-  minWeeks: number = MIN_DETAIL_HEATMAP_WEEKS,
+  _minWeeks: number = MIN_DETAIL_HEATMAP_WEEKS,
 ): HeatmapWindowRange {
-  const todayDate = parseLocalDate(today);
-  const rolling12 = getRollingHeatmapRange(today, 12);
-  const rolling12Start = parseLocalDate(rolling12.rangeStart);
-  const currentWeekMonday = startOfWeek(todayDate, { weekStartsOn: 1 });
-  const habitStartMonday = startOfWeek(parseLocalDate(startDate), {
-    weekStartsOn: 1,
-  });
-  const paddedStartMonday = addWeeks(currentWeekMonday, -(minWeeks - 1));
-
-  let startMonday: Date;
-  if (habitStartMonday < rolling12Start) {
-    startMonday = rolling12Start;
-  } else if (habitStartMonday > paddedStartMonday) {
-    startMonday =
-      paddedStartMonday < rolling12Start ? rolling12Start : paddedStartMonday;
-  } else {
-    startMonday = habitStartMonday;
-  }
-
-  return {
-    rangeStart: formatLocalDate(startMonday),
-    rangeEnd: rolling12.rangeEnd,
-  };
+  return getRollingHeatmapRange(today, 6);
 }
 
 /**
@@ -159,6 +189,10 @@ export function buildHeatmapGrid(params: {
         weekFirstInRangeDate = dateStr;
       }
 
+      const goal = getEffectiveGoalOnDate(params.goalHistory ?? [], dateStr);
+      const value = getCheckInValueOnDate(effectiveValues, dateStr);
+      let level: HeatmapLevel = 0;
+
       let state: HeatmapCellState;
       if (!inRange) {
         state = 'outside';
@@ -166,15 +200,27 @@ export function buildHeatmapGrid(params: {
         state = 'future';
       } else if (dateStr < params.habitStartDate) {
         state = 'pre-start';
-      } else if (
-        isHabitCompletedOnDate(params.goalHistory, effectiveValues, dateStr)
-      ) {
-        state = 'checked';
       } else {
-        state = 'empty';
+        level =
+          goal.habitType === 'yes_no'
+            ? value >= 1
+              ? 4
+              : 0
+            : getHeatmapLevel(value, goal.target);
+        state = level === 4 ? 'checked' : 'empty';
       }
 
-      cells.push({ date: dateStr, row, col, state });
+      cells.push({
+        date: dateStr,
+        row,
+        col,
+        state,
+        level,
+        value,
+        target: goal.target,
+        unit: goal.unit,
+        habitType: goal.habitType,
+      });
       cursor = addDays(cursor, 1);
     }
 

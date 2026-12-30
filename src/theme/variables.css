@@ -34,6 +34,7 @@
 
   /* Tema Terang (PRD 11.1) */
   --sw-bg: #FFFFFF;
+  --sw-modal-bg: #FFFFFF;
   --sw-card: #F6F3F1;
   --sw-text: #17100E;
   --sw-text-muted: #5C4F4A;
@@ -89,16 +90,17 @@
 /* Tema Gelap berbasis class Ionic (PRD 11.1) */
 .ion-palette-dark {
   --sw-bg: #17100E;
-  --sw-card: #241A16;
+  --sw-modal-bg: #241B17;
+  --sw-card: #312520;
   --sw-text: #F8F1EC;
-  --sw-text-muted: #C2B4AE;
+  --sw-text-muted: #C7B9B3;
   --sw-primary: #F97316;
   --sw-primary-contrast: #17100E;
   --sw-highlight: #FDE047;
   --sw-accent: #2DD4BF;
-  --sw-border: #382B26;
-  --sw-heatmap-empty: #352722;
-  --sw-heatmap-future: #2C201C;
+  --sw-border: #4A3A33;
+  --sw-heatmap-empty: #42332D;
+  --sw-heatmap-future: #382B25;
   --sw-sun: #FDE047;
 
   --ion-background-color: var(--sw-bg);
@@ -126,6 +128,22 @@
   --sw-scrollbar-track: var(--sw-card);
   --sw-scrollbar-thumb: #8A7A73;
   scrollbar-color: var(--sw-scrollbar-thumb) var(--sw-scrollbar-track);
+}
+
+.ion-palette-dark ion-modal {
+  --background: var(--sw-modal-bg);
+  --ion-background-color: var(--sw-modal-bg);
+  --ion-toolbar-background: var(--sw-modal-bg);
+}
+
+.ion-palette-dark ion-popover {
+  --background: var(--sw-card);
+  --ion-background-color: var(--sw-card);
+}
+
+.ion-palette-dark ion-alert {
+  --background: var(--sw-card);
+  --ion-background-color: var(--sw-card);
 }
 
 /* Dasar tipografi & layout */
@@ -446,10 +464,10 @@ ion-tab-button {
 
 .sw-detail-days {
   display: grid;
-  grid-template-rows: 18px repeat(7, 24px);
+  grid-template-rows: 16px repeat(7, 18px);
   gap: 4px;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 10px;
   color: var(--sw-text-muted);
 }
 
@@ -466,15 +484,15 @@ ion-tab-button {
 
 .sw-detail-grid {
   display: grid;
-  grid-template-rows: 18px repeat(7, 24px);
+  grid-template-rows: 16px repeat(7, 18px);
   grid-auto-flow: column;
-  grid-auto-columns: 24px;
+  grid-auto-columns: 18px;
   gap: 4px;
   width: max-content;
 }
 
 .sw-detail-month {
-  font-size: 11px;
+  font-size: 10px;
   color: var(--sw-text-muted);
   white-space: nowrap;
   align-self: end;
@@ -482,11 +500,11 @@ ion-tab-button {
 }
 
 .sw-detail-cell {
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 4px;
   background: var(--sw-heatmap-empty);
   cursor: pointer;
 }
@@ -496,12 +514,12 @@ ion-tab-button {
 }
 
 .sw-detail-cell.is-today {
-  box-shadow: 0 0 0 2px var(--sw-text);
+  box-shadow: 0 0 0 1.5px var(--sw-text);
 }
 
 .sw-detail-cell-spacer {
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
 }
 
 .sw-detail-cell-info {
@@ -1700,7 +1718,7 @@ ion-tab-button {
 .sw-bottom-sheet {
   --height: auto;
   --border-radius: 24px 24px 0 0;
-  --background: var(--sw-bg);
+  --background: var(--sw-modal-bg);
 }
 
 .sw-total-sheet {
@@ -1708,7 +1726,7 @@ ion-tab-button {
   flex-direction: column;
   gap: var(--sw-space-3);
   padding: var(--sw-space-4) var(--sw-space-4) calc(var(--sw-space-4) + env(safe-area-inset-bottom));
-  background: var(--sw-bg);
+  background: var(--sw-modal-bg);
   color: var(--sw-text);
   max-height: 85vh;
   overflow-y: auto;
