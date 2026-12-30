@@ -23,12 +23,21 @@ interface IonBackButtonEvent extends Event {
   };
 }
 
-import type { GoalHistoryEntry } from '../types/habit';
-import { datesToCheckInValues, isHabitCompletedOnDate } from '../services/goals';
+import type { GoalHistoryEntry, HabitColorKey } from '../types/habit';
+import {
+  datesToCheckInValues,
+  formatIndonesianNumber,
+  getCheckInValueOnDate,
+  getEffectiveGoalOnDate,
+  isHabitCompletedOnDate,
+} from '../services/goals';
+import TotalInputSheet from './TotalInputSheet';
 
 interface EditDatesModalProps {
   isOpen: boolean;
   habitName: string;
+  habitIcon?: string;
+  habitColor?: HabitColorKey;
   startDate: string;
   today: string;
   checkIns: readonly string[];
@@ -36,6 +45,7 @@ interface EditDatesModalProps {
   goalHistory?: readonly GoalHistoryEntry[];
   colorCssVar: string;
   onToggleDate: (date: string) => void;
+  onSetDateValue?: (date: string, value: number) => void;
   onClose: () => void;
 }
 
@@ -59,6 +69,8 @@ const EDIT_DATES_BACK_PRIORITY = 115;
 const EditDatesModal: React.FC<EditDatesModalProps> = ({
   isOpen,
   habitName,
+  habitIcon = 'water',
+  habitColor = 'orange',
   startDate,
   today,
   checkIns,
@@ -66,15 +78,20 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
   goalHistory,
   colorCssVar,
   onToggleDate,
+  onSetDateValue,
   onClose,
 }) => {
   const [cursorMonth, setCursorMonth] = useState<Date>(() =>
     startOfMonth(parseLocalDate(today)),
   );
+  const [totalSheetDate, setTotalSheetDate] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setCursorMonth(startOfMonth(parseLocalDate(today)));
+      setTotalSheetDate(null);
+    } else {
+      setTotalSheetDate(null);
     }
   }, [isOpen, today]);
 
@@ -83,12 +100,16 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
     const handleBack = (ev: Event) => {
       const event = ev as IonBackButtonEvent;
       event.detail.register(EDIT_DATES_BACK_PRIORITY, () => {
+        if (totalSheetDate !== null) {
+          setTotalSheetDate(null);
+          return;
+        }
         onClose();
       });
     };
     document.addEventListener('ionBackButton', handleBack);
     return () => document.removeEventListener('ionBackButton', handleBack);
-  }, [isOpen, onClose]);
+  }, [isOpen, totalSheetDate, onClose]);
 
   const effectiveValues = useMemo(
     () => checkInValues ?? datesToCheckInValues(checkIns),
@@ -174,26 +195,54 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
               if (!cell) {
                 return <span key={`blank-${idx}`} className="sw-month-blank" />;
               }
+              const cellGoal = getEffectiveGoalOnDate(
+                goalHistory ?? [],
+                cell.date,
+              );
+              const cellValue = getCheckInValueOnDate(
+                effectiveValues,
+                cell.date,
+              );
               const isChecked = isHabitCompletedOnDate(
                 goalHistory,
                 effectiveValues,
                 cell.date,
               );
+              const isPartial =
+                !isChecked && cellGoal.habitType === 'count' && cellValue > 0;
               const isToday = cell.date === today;
+              const unitText = cellGoal.unit ? ` ${cellGoal.unit}` : '';
+              const statusAria =
+                cellGoal.habitType === 'count'
+                  ? `, ${formatIndonesianNumber(cellValue)} dari ${formatIndonesianNumber(cellGoal.target)}${unitText}`
+                  : isChecked
+                    ? ', selesai'
+                    : '';
               return (
                 <button
                   key={cell.date}
                   type="button"
-                  className={`sw-month-cell${isChecked ? ' is-checked' : ''}${isToday ? ' is-today' : ''}`}
+                  className={`sw-month-cell${isChecked ? ' is-checked' : ''}${isPartial ? ' is-partial' : ''}${isToday ? ' is-today' : ''}`}
                   style={
                     isChecked
                       ? { backgroundColor: colorCssVar, borderColor: colorCssVar }
-                      : undefined
+                      : isPartial
+                        ? {
+                            borderColor: colorCssVar,
+                            backgroundColor: `color-mix(in oklab, ${colorCssVar} 20%, transparent)`,
+                          }
+                        : undefined
                   }
                   disabled={cell.disabled}
-                  aria-label={`${cell.date}${isChecked ? ', selesai' : ''}${cell.disabled ? ', terkunci' : ''}`}
-                  aria-pressed={isChecked}
-                  onClick={() => onToggleDate(cell.date)}
+                  aria-label={`${cell.date}${statusAria}${cell.disabled ? ', terkunci' : ''}`}
+                  aria-pressed={cellGoal.habitType === 'yes_no' ? isChecked : undefined}
+                  onClick={() => {
+                    if (cellGoal.habitType === 'count' && onSetDateValue) {
+                      setTotalSheetDate(cell.date);
+                    } else {
+                      onToggleDate(cell.date);
+                    }
+                  }}
                 >
                   {cell.day}
                 </button>
@@ -206,6 +255,31 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
           </p>
         </div>
       </IonContent>
+
+      {totalSheetDate !== null && (() => {
+        const sheetGoal = getEffectiveGoalOnDate(
+          goalHistory ?? [],
+          totalSheetDate,
+        );
+        return (
+          <TotalInputSheet
+            isOpen
+            habitName={habitName}
+            habitIcon={habitIcon}
+            habitColor={habitColor}
+            date={totalSheetDate}
+            today={today}
+            currentValue={getCheckInValueOnDate(effectiveValues, totalSheetDate)}
+            target={sheetGoal.target}
+            unit={sheetGoal.unit}
+            onSave={(val) => {
+              onSetDateValue?.(totalSheetDate, val);
+              setTotalSheetDate(null);
+            }}
+            onClose={() => setTotalSheetDate(null)}
+          />
+        );
+      })()}
     </IonModal>
   );
 };

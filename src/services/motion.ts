@@ -62,6 +62,7 @@ export function useAnimatedNumber(
   target: number,
   durationMs: number = 300,
   initialValue?: number,
+  decimals: number = 0,
 ): number {
   const reducedMotion = useReducedMotion();
   const startVal = initialValue !== undefined ? initialValue : target;
@@ -78,6 +79,7 @@ export function useAnimatedNumber(
     const from = currentRef.current;
     const diff = target - from;
     const startTime = performance.now();
+    const factor = decimals > 0 ? Math.pow(10, decimals) : 1;
     let rafId = 0;
 
     const tick = (now: number) => {
@@ -85,7 +87,11 @@ export function useAnimatedNumber(
       const progress = Math.min(1, elapsed / durationMs);
       // easeOutCubic
       const eased = 1 - Math.pow(1 - progress, 3);
-      const nextValue = Math.round(from + diff * eased);
+      const rawNext = from + diff * eased;
+      const nextValue =
+        decimals > 0
+          ? Math.round(rawNext * factor) / factor
+          : Math.round(rawNext);
       currentRef.current = nextValue;
       setDisplay(nextValue);
 
@@ -99,7 +105,7 @@ export function useAnimatedNumber(
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [target, durationMs, reducedMotion]);
+  }, [target, durationMs, reducedMotion, decimals]);
 
   return reducedMotion ? target : display;
 }

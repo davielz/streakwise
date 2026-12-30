@@ -13,6 +13,7 @@ import {
 } from '../services/celebrations';
 import {
   DEFAULT_GOAL_CONFIG,
+  MAX_CHECK_IN_VALUE,
   getCompletedDates,
   getEffectiveGoalOnDate,
   resolveCheckInValueAfterGoalChange,
@@ -600,6 +601,105 @@ export const habitRepository = {
 
     await persistWebStore();
     return isNowChecked;
+  },
+
+  /**
+   * Mengganti nilai check-in pada (habitId, date). Nilai <= 0 menghapus baris check_ins.
+   */
+  async setCheckInValue(
+    habitId: string,
+    date: string,
+    rawValue: number,
+  ): Promise<number> {
+    const db = await getDatabase();
+    const clamped = roundToTwoDecimals(
+      Math.min(MAX_CHECK_IN_VALUE, Math.max(0, rawValue)),
+    );
+
+    if (clamped <= 0) {
+      await db.run('DELETE FROM check_ins WHERE habit_id = ? AND date = ?', [
+        habitId,
+        date,
+      ]);
+    } else {
+      await db.run(
+        `INSERT INTO check_ins (id, habit_id, date, value)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(habit_id, date) DO UPDATE SET value = excluded.value`,
+        [generateId('chk'), habitId, date, clamped],
+      );
+    }
+
+    await persistWebStore();
+    return clamped;
+  },
+
+  /**
+   * Menambah/mengurangi nilai check-in secara atomik untuk ketukan cepat (PRD 4.6a).
+   * Nilai selalu dibatasi [0, MAX_CHECK_IN_VALUE] dan dihapus saat <= 0.
+   */
+  async adjustCheckInValue(
+    habitId: string,
+    date: string,
+    delta: number,
+  ): Promise<number> {
+    const db = await getDatabase();
+    const safeDelta = roundToTwoDecimals(delta);
+    let nextValue = 0;
+
+    if (safeDelta > 0) {
+      const insertVal = Math.min(MAX_CHECK_IN_VALUE, safeDelta);
+      await db.run(
+        `INSERT INTO check_ins (id, habit_id, date, value)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(habit_id, date)
+         DO UPDATE SET value = ROUND(MIN(?, value + ?), 2)`,
+        [
+          generateId('chk'),
+          habitId,
+          date,
+          insertVal,
+          MAX_CHECK_IN_VALUE,
+          safeDelta,
+        ],
+      );
+      const res = await db.query(
+        'SELECT value FROM check_ins WHERE habit_id = ? AND date = ?',
+        [habitId, date],
+      );
+      const row = res.values?.[0] as { value?: number } | undefined;
+      nextValue = row ? roundToTwoDecimals(Number(row.value ?? 0)) : 0;
+    } else if (safeDelta < 0) {
+      const res = await db.query(
+        'SELECT value FROM check_ins WHERE habit_id = ? AND date = ?',
+        [habitId, date],
+      );
+      const row = res.values?.[0] as { value?: number } | undefined;
+      const current = row ? roundToTwoDecimals(Number(row.value ?? 0)) : 0;
+      nextValue = roundToTwoDecimals(Math.max(0, current + safeDelta));
+      if (nextValue <= 0) {
+        await db.run('DELETE FROM check_ins WHERE habit_id = ? AND date = ?', [
+          habitId,
+          date,
+        ]);
+        nextValue = 0;
+      } else {
+        await db.run(
+          'UPDATE check_ins SET value = ? WHERE habit_id = ? AND date = ?',
+          [nextValue, habitId, date],
+        );
+      }
+    } else {
+      const res = await db.query(
+        'SELECT value FROM check_ins WHERE habit_id = ? AND date = ?',
+        [habitId, date],
+      );
+      const row = res.values?.[0] as { value?: number } | undefined;
+      nextValue = row ? roundToTwoDecimals(Number(row.value ?? 0)) : 0;
+    }
+
+    await persistWebStore();
+    return nextValue;
   },
 
   async createHabit(input: HabitFormInput): Promise<string> {

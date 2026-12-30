@@ -56,6 +56,7 @@ interface HabitOverviewModalProps {
   onClose: () => void;
   onEdit: (habit: HabitWithMeta) => void;
   onToggleDate: (habitId: string, date: string) => void;
+  onSetDateValue?: (habitId: string, date: string, value: number) => void;
   onEditDatesDone?: (habitId: string) => void;
   onSnooze: (habitId: string, startDate: string, endDate: string) => Promise<void>;
   onEndSnooze: (habitId: string) => Promise<void>;
@@ -72,6 +73,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   onClose,
   onEdit,
   onToggleDate,
+  onSetDateValue,
   onEditDatesDone,
   onSnooze,
   onEndSnooze,
@@ -487,6 +489,8 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
       <EditDatesModal
         isOpen={isEditDatesOpen}
         habitName={habit.name}
+        habitIcon={habit.icon}
+        habitColor={habit.color}
         startDate={habit.startDate}
         today={today}
         checkIns={habit.checkIns}
@@ -494,6 +498,11 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
         goalHistory={habit.goalHistory}
         colorCssVar={colorOption.cssVar}
         onToggleDate={(date) => onToggleDate(habit.id, date)}
+        onSetDateValue={
+          onSetDateValue
+            ? (date, value) => onSetDateValue(habit.id, date, value)
+            : undefined
+        }
         onClose={() => {
           setIsEditDatesOpen(false);
           onEditDatesDone?.(habit.id);

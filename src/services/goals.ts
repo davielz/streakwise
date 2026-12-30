@@ -1,10 +1,25 @@
 import type { CheckMode, GoalConfig, GoalHistoryEntry } from '../types/habit';
 
+export const MAX_CHECK_IN_VALUE = 999999;
+
 export const DEFAULT_GOAL_CONFIG: GoalConfig = {
   habitType: 'yes_no',
   target: 1,
   unit: null,
 };
+
+const ID_NUMBER_FORMATTER = new Intl.NumberFormat('id-ID', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Memformat angka dengan pemisah ribuan titik dan desimal koma (format Indonesia).
+ * Contoh: 5000 -> "5.000", 2.5 -> "2,5".
+ */
+export function formatIndonesianNumber(value: number): string {
+  return ID_NUMBER_FORMATTER.format(roundToTwoDecimals(value));
+}
 
 /**
  * Memformat angka target/nilai maksimal 2 desimal dengan koma (gaya Indonesia),
@@ -13,6 +28,77 @@ export const DEFAULT_GOAL_CONFIG: GoalConfig = {
 export function formatGoalValue(value: number): string {
   const rounded = roundToTwoDecimals(value);
   return String(rounded).replace('.', ',');
+}
+
+/**
+ * Memparsing input pada sheet "Input total" (PRD 4.6b):
+ * - Kosong = 0
+ * - Menerima koma atau titik, maksimal 2 desimal, non-negatif
+ * - Maksimal 999.999
+ */
+export function parseTotalSheetInput(
+  raw: string,
+): { ok: true; value: number } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: 0 };
+  if (!/^\d+([.,]\d{1,2})?$/.test(trimmed)) {
+    return {
+      ok: false,
+      error: 'Masukkan angka non-negatif (maksimal 2 desimal).',
+    };
+  }
+  const num = Number(trimmed.replace(',', '.'));
+  if (!Number.isFinite(num) || num < 0) {
+    return { ok: false, error: 'Nilai tidak boleh negatif.' };
+  }
+  if (num > MAX_CHECK_IN_VALUE) {
+    return { ok: false, error: 'Nilai maksimal 999.999.' };
+  }
+  return { ok: true, value: roundToTwoDecimals(num) };
+}
+
+export function applyQuickAddValue(currentRaw: string, delta: number): string {
+  const parsed = parseTotalSheetInput(currentRaw);
+  const base = parsed.ok ? parsed.value : 0;
+  const next = roundToTwoDecimals(
+    Math.min(MAX_CHECK_IN_VALUE, Math.max(0, base + delta)),
+  );
+  return formatGoalValue(next);
+}
+
+export type CheckFeedbackKind =
+  | 'celebrate'
+  | 'partial_up'
+  | 'over_up'
+  | 'down'
+  | 'none';
+
+/**
+ * Mengklasifikasikan umpan balik/animasi check sesuai tabel PRD 12.
+ */
+export function classifyCheckFeedback(params: {
+  habitType: GoalConfig['habitType'];
+  target: number;
+  prevValue: number;
+  nextValue: number;
+}): CheckFeedbackKind {
+  const prev = Math.max(0, roundToTwoDecimals(params.prevValue));
+  const next = Math.max(0, roundToTwoDecimals(params.nextValue));
+  const target = Math.max(0, roundToTwoDecimals(params.target));
+
+  if (next === prev) return 'none';
+  if (next < prev) return 'down';
+
+  if (params.habitType === 'yes_no') {
+    return next >= 1 ? 'celebrate' : 'none';
+  }
+
+  const wasCompleted = target > 0 && prev >= target;
+  const isCompleted = target > 0 && next >= target;
+
+  if (!wasCompleted && isCompleted) return 'celebrate';
+  if (!isCompleted) return 'partial_up';
+  return 'over_up';
 }
 
 export function formatCheckModeLabel(checkMode: CheckMode): string {

@@ -89,6 +89,36 @@ export const HABIT_COLOR_MAP: Record<HabitColorKey, HabitColorOption> = Object.f
   HABIT_COLORS.map((item) => [item.key, item]),
 ) as Record<HabitColorKey, HabitColorOption>;
 
+function hexToRelativeLuminance(hex: string): number {
+  const cleaned = hex.replace('#', '');
+  if (cleaned.length !== 6) return 0.5;
+  const r = parseInt(cleaned.slice(0, 2), 16) / 255;
+  const g = parseInt(cleaned.slice(2, 4), 16) / 255;
+  const b = parseInt(cleaned.slice(4, 6), 16) / 255;
+  const toLinear = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+function contrastRatio(l1: number, l2: number): number {
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+const DARK_ICON_HEX = '#17100E';
+const DARK_ICON_LUM = hexToRelativeLuminance(DARK_ICON_HEX);
+
+/**
+ * Memilih warna ikon kontras tinggi (#17100E atau #FFFFFF) pada lingkaran penuh (PRD 4.5).
+ */
+export function getContrastIconColor(bgHex: string): '#17100E' | '#FFFFFF' {
+  const bgLum = hexToRelativeLuminance(bgHex);
+  const darkContrast = contrastRatio(bgLum, DARK_ICON_LUM);
+  const lightContrast = contrastRatio(bgLum, 1);
+  return darkContrast >= lightContrast ? '#17100E' : '#FFFFFF';
+}
+
 export interface WeekdayOption {
   value: WeekdayNumber;
   shortLabel: string;

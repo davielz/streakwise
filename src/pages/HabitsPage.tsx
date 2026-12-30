@@ -3,12 +3,18 @@ import { IonButton, IonContent, IonIcon, IonPage, IonToast, IonToggle } from '@i
 import { checkmarkCircleOutline } from 'ionicons/icons';
 import AppHeader from '../components/AppHeader';
 import DailyMountainCard from '../components/DailyMountainCard';
-import HabitCard from '../components/HabitCard';
+import HabitCard, { type CardFeedbackTrigger } from '../components/HabitCard';
 import HabitFormModal from '../components/HabitFormModal';
 import HabitOverviewModal from '../components/HabitOverviewModal';
+import TotalInputSheet from '../components/TotalInputSheet';
 import WeeklyCalendar from '../components/WeeklyCalendar';
 import { getAvailableUnitOptions } from '../services/habitForm';
-import { isHabitCompletedOnDate } from '../services/goals';
+import {
+  classifyCheckFeedback,
+  getCheckInValueOnDate,
+  getEffectiveGoalOnDate,
+  isHabitCompletedOnDate,
+} from '../services/goals';
 import { calculateDailySummary } from '../services/progress';
 import {
   isHabitScheduledOnDate,
@@ -29,6 +35,8 @@ const HabitsPage: React.FC = () => {
   const createHabit = useHabitStore((s) => s.createHabit);
   const updateHabit = useHabitStore((s) => s.updateHabit);
   const toggleCheckIn = useHabitStore((s) => s.toggleCheckIn);
+  const adjustCheckInValue = useHabitStore((s) => s.adjustCheckInValue);
+  const setCheckInValue = useHabitStore((s) => s.setCheckInValue);
   const checkAndCelebrateHabit = useHabitStore((s) => s.checkAndCelebrateHabit);
   const celebrationCount = useHabitStore((s) => s.celebrationItems.length);
   const snoozeHabit = useHabitStore((s) => s.snoozeHabit);
@@ -38,11 +46,27 @@ const HabitsPage: React.FC = () => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitWithMeta | null>(null);
   const [overviewHabitId, setOverviewHabitId] = useState<string | null>(null);
+  const [totalSheetHabitId, setTotalSheetHabitId] = useState<string | null>(
+    null,
+  );
+  const [feedbackTrigger, setFeedbackTrigger] =
+    useState<CardFeedbackTrigger | null>(null);
   const [toastError, setToastError] = useState<string | null>(null);
 
   const overviewHabit = useMemo(
     () => habits.find((h) => h.id === overviewHabitId) ?? null,
     [habits, overviewHabitId],
+  );
+  const totalSheetHabit = useMemo(
+    () => habits.find((h) => h.id === totalSheetHabitId) ?? null,
+    [habits, totalSheetHabitId],
+  );
+  const totalSheetGoal = useMemo(
+    () =>
+      totalSheetHabit
+        ? getEffectiveGoalOnDate(totalSheetHabit.goalHistory, selectedDate)
+        : null,
+    [totalSheetHabit, selectedDate],
   );
 
   const availableUnits = useMemo(
@@ -109,6 +133,55 @@ const HabitsPage: React.FC = () => {
     });
   };
 
+  const handleIncrement = (habit: HabitWithMeta) => {
+    void adjustCheckInValue(habit.id, selectedDate, 1, {
+      checkCelebrations: true,
+    }).catch(() => {
+      setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+    });
+  };
+
+  const handleDecrement = (habit: HabitWithMeta) => {
+    void adjustCheckInValue(habit.id, selectedDate, -1).catch(() => {
+      setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+    });
+  };
+
+  const handleSaveTotalSheet = (value: number) => {
+    if (!totalSheetHabit || !totalSheetGoal) return;
+    const habitId = totalSheetHabit.id;
+    const targetDate = selectedDate;
+    const prevValue = getCheckInValueOnDate(
+      totalSheetHabit.checkInValues,
+      targetDate,
+    );
+    const kind = classifyCheckFeedback({
+      habitType: totalSheetGoal.habitType,
+      target: totalSheetGoal.target,
+      prevValue,
+      nextValue: value,
+    });
+
+    setTotalSheetHabitId(null);
+
+    // Putar umpan balik setelah sheet tertutup (PRD 12)
+    window.setTimeout(() => {
+      if (kind !== 'none' && kind !== 'down') {
+        setFeedbackTrigger({
+          habitId,
+          date: targetDate,
+          kind,
+          key: Date.now(),
+        });
+      }
+      void setCheckInValue(habitId, targetDate, value, {
+        checkCelebrations: true,
+      }).catch(() => {
+        setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+      });
+    }, 180);
+  };
+
   return (
     <IonPage>
       <AppHeader onAddHabit={openCreateForm}>
@@ -169,8 +242,12 @@ const HabitsPage: React.FC = () => {
                     checked={isChecked}
                     isDimmed={isDimmed}
                     statusLabel={statusLabel}
+                    feedbackTrigger={feedbackTrigger}
                     onCardClick={openOverview}
                     onToggleCheck={handleToggleCheck}
+                    onIncrement={handleIncrement}
+                    onDecrement={handleDecrement}
+                    onOpenTotalSheet={(h) => setTotalSheetHabitId(h.id)}
                   />
                 ))}
               </div>
@@ -186,6 +263,11 @@ const HabitsPage: React.FC = () => {
           onEdit={openEditForm}
           onToggleDate={(habitId, date) => {
             void toggleCheckIn(habitId, date).catch(() => {
+              setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+            });
+          }}
+          onSetDateValue={(habitId, date, value) => {
+            void setCheckInValue(habitId, date, value).catch(() => {
               setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
             });
           }}
@@ -206,6 +288,24 @@ const HabitsPage: React.FC = () => {
             setEditingHabit(null);
           }}
           onSave={handleSave}
+        />
+
+        <TotalInputSheet
+          isOpen={totalSheetHabit !== null && totalSheetGoal !== null}
+          habitName={totalSheetHabit?.name ?? ''}
+          habitIcon={totalSheetHabit?.icon ?? 'water'}
+          habitColor={totalSheetHabit?.color ?? 'orange'}
+          date={selectedDate}
+          today={today}
+          currentValue={
+            totalSheetHabit
+              ? getCheckInValueOnDate(totalSheetHabit.checkInValues, selectedDate)
+              : 0
+          }
+          target={totalSheetGoal?.target ?? 1}
+          unit={totalSheetGoal?.unit ?? null}
+          onSave={handleSaveTotalSheet}
+          onClose={() => setTotalSheetHabitId(null)}
         />
 
         <IonToast

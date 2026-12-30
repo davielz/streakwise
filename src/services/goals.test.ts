@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { GoalHistoryEntry, HabitWithMeta } from '../types/habit';
 import {
+  applyQuickAddValue,
+  classifyCheckFeedback,
+  formatIndonesianNumber,
   getCompletedDates,
   isHabitCompletedOnDate,
+  parseTotalSheetInput,
   resolveCheckInValueAfterGoalChange,
   resolveGoalUpdateAction,
   roundToTwoDecimals,
 } from './goals';
+import { getContrastIconColor } from '../constants/habitOptions';
 import { buildHeatmapGrid } from './heatmap';
 import {
   buildCombinedHeatmap,
@@ -398,5 +403,36 @@ describe('goal change rules (PRD 6.3)', () => {
         '2026-12-30',
       ),
     ).toEqual({ type: 'none' });
+  });
+
+  it('handles TotalInputSheet parsing, quick-add, formatting, feedback, and contrast', () => {
+    expect(formatIndonesianNumber(5000)).toBe('5.000');
+    expect(formatIndonesianNumber(2.5)).toBe('2,5');
+
+    expect(parseTotalSheetInput('')).toEqual({ ok: true, value: 0 });
+    expect(parseTotalSheetInput('2,5')).toEqual({ ok: true, value: 2.5 });
+    expect(parseTotalSheetInput('10.25')).toEqual({ ok: true, value: 10.25 });
+    expect(parseTotalSheetInput('-1').ok).toBe(false);
+    expect(parseTotalSheetInput('1.234').ok).toBe(false);
+    expect(parseTotalSheetInput('1000000').ok).toBe(false);
+
+    expect(applyQuickAddValue('3', 5)).toBe('8');
+    expect(applyQuickAddValue('999995', 10)).toBe('999999');
+
+    expect(
+      classifyCheckFeedback({ habitType: 'count', target: 8, prevValue: 7, nextValue: 8 }),
+    ).toBe('celebrate');
+    expect(
+      classifyCheckFeedback({ habitType: 'count', target: 8, prevValue: 2, nextValue: 3 }),
+    ).toBe('partial_up');
+    expect(
+      classifyCheckFeedback({ habitType: 'count', target: 8, prevValue: 8, nextValue: 9 }),
+    ).toBe('over_up');
+    expect(
+      classifyCheckFeedback({ habitType: 'count', target: 8, prevValue: 3, nextValue: 2 }),
+    ).toBe('down');
+
+    expect(getContrastIconColor('#FACC15')).toBe('#17100E');
+    expect(getContrastIconColor('#9333EA')).toBe('#FFFFFF');
   });
 });
