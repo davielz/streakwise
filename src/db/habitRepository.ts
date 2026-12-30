@@ -1,6 +1,7 @@
 import type { capSQLiteSet } from '@capacitor-community/sqlite';
 import {
   normalizeDaysOfWeek,
+  normalizeHabitTimes,
   parseDaysOfWeek,
   resolveFrequencyUpdateAction,
   serializeDaysOfWeek,
@@ -20,10 +21,7 @@ import {
   resolveGoalUpdateAction,
   roundToTwoDecimals,
 } from '../services/goals';
-import {
-  buildDefaultV3PlanForHabit,
-  fillV3DefaultsForTables,
-} from '../services/migrationDefaults';
+import { fillV3DefaultsForTables } from '../services/migrationDefaults';
 import type {
   BackupDatabaseTables,
   BadgeCelebrationBackupRow,
@@ -708,22 +706,13 @@ export const habitRepository = {
     const freqId = generateId('freq');
     const createdAt = getLocalDateTimeString();
     const description = input.description.trim() || null;
-    const reminderTime = input.reminderTime.trim() || null;
+    const reminderTime = null;
     const freq = toFrequencyConfig(input);
     const goal = toGoalConfig(input);
-    const v3Plan = buildDefaultV3PlanForHabit(
-      {
-        id: habitId,
-        start_date: input.startDate,
-        reminder_time: reminderTime,
-        check_mode: input.checkMode,
-      },
-      {
-        hasGoalHistory: true,
-        hasHabitTime: false,
-        makeId: generateId,
-      },
-    );
+    const habitTimes = normalizeHabitTimes(input.habitTimes);
+    const timesToSave = habitTimes.length > 0 ? habitTimes : ['09:00'];
+    const reminderEnabledInt = input.reminderEnabled ? 1 : 0;
+    const reminderOffsetMin = Math.max(0, Math.round(input.reminderOffsetMin || 0));
 
     await db.run(
       `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, check_mode, reminder_enabled, reminder_offset_min, created_at, archived_at)
@@ -736,9 +725,9 @@ export const habitRepository = {
         description,
         input.startDate,
         reminderTime,
-        v3Plan.habitFields.check_mode,
-        v3Plan.habitFields.reminder_enabled,
-        v3Plan.habitFields.reminder_offset_min,
+        input.checkMode,
+        reminderEnabledInt,
+        reminderOffsetMin,
         createdAt,
       ],
     );
@@ -771,15 +760,11 @@ export const habitRepository = {
       ],
     );
 
-    if (v3Plan.habitTimeRow) {
+    for (const time of timesToSave) {
       await db.run(
-        `INSERT INTO habit_times (id, habit_id, time)
+        `INSERT OR IGNORE INTO habit_times (id, habit_id, time)
          VALUES (?, ?, ?)`,
-        [
-          v3Plan.habitTimeRow.id,
-          v3Plan.habitTimeRow.habit_id,
-          v3Plan.habitTimeRow.time,
-        ],
+        [generateId('time'), habitId, time],
       );
     }
 
@@ -791,7 +776,6 @@ export const habitRepository = {
     const db = await getDatabase();
     const today = getTodayLocalDate();
     const description = input.description.trim() || null;
-    const reminderTime = input.reminderTime.trim() || null;
     const nextFreq = toFrequencyConfig(input);
     const nextGoal = toGoalConfig(input);
 
@@ -824,9 +808,14 @@ export const habitRepository = {
       ? roundToTwoDecimals(Number(todayCheckRow.value ?? 1))
       : 0;
 
+    const reminderEnabledInt = input.reminderEnabled ? 1 : 0;
+    const reminderOffsetMin = Math.max(0, Math.round(input.reminderOffsetMin || 0));
+    const normalizedTimes = normalizeHabitTimes(input.habitTimes);
+    const timesToSave = normalizedTimes.length > 0 ? normalizedTimes : ['09:00'];
+
     await db.run(
       `UPDATE habits
-       SET name = ?, icon = ?, color = ?, description = ?, start_date = ?, reminder_time = ?, check_mode = ?
+       SET name = ?, icon = ?, color = ?, description = ?, start_date = ?, check_mode = ?, reminder_enabled = ?, reminder_offset_min = ?
        WHERE id = ?`,
       [
         input.name.trim(),
@@ -834,11 +823,21 @@ export const habitRepository = {
         input.color,
         description,
         input.startDate,
-        reminderTime,
         input.checkMode,
+        reminderEnabledInt,
+        reminderOffsetMin,
         id,
       ],
     );
+
+    await db.run('DELETE FROM habit_times WHERE habit_id = ?', [id]);
+    for (const time of timesToSave) {
+      await db.run(
+        `INSERT OR IGNORE INTO habit_times (id, habit_id, time)
+         VALUES (?, ?, ?)`,
+        [generateId('time'), id, time],
+      );
+    }
 
     // Jika start_date diubah, sesuaikan effective_from pada entri frekuensi dan target pertama.
     if (existingRow.start_date !== input.startDate) {

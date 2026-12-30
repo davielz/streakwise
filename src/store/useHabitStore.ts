@@ -214,8 +214,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   async createHabit(input) {
     const id = await habitRepository.createHabit(input);
     await get().loadHabits();
-    const hasReminder = Boolean(input.reminderTime.trim());
-    void get().syncNotifications(hasReminder && get().notificationsEnabled);
+    void get().syncNotifications(input.reminderEnabled && get().notificationsEnabled);
     return id;
   },
 
@@ -228,8 +227,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
         buildSilentCelebrationRows([updated], get().today, getLocalDateTimeString()),
       );
     }
-    const hasReminder = Boolean(input.reminderTime.trim());
-    void get().syncNotifications(hasReminder && get().notificationsEnabled);
+    void get().syncNotifications(input.reminderEnabled && get().notificationsEnabled);
   },
 
   async toggleCheckIn(habitId, date, options) {

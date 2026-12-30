@@ -21,7 +21,12 @@ import {
   pencilOutline,
   shareSocialOutline,
 } from 'ionicons/icons';
-import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
+import {
+  HABIT_COLOR_MAP,
+  formatReminderOffsetLabel,
+  formatTimeDisplayId,
+  getHabitIconSrc,
+} from '../constants/habitOptions';
 import { formatCheckModeLabel, formatGoalSummary } from '../services/goals';
 import { formatFrequencySummary } from '../services/habitForm';
 import {
@@ -341,9 +346,23 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                 </span>
               </div>
               <div className="sw-info-row">
+                <span className="sw-info-label">Waktu kebiasaan</span>
+                <span className="sw-info-value">
+                  {habit.habitTimes.length > 0
+                    ? [...habit.habitTimes]
+                        .map((t) => t.time)
+                        .sort()
+                        .map(formatTimeDisplayId)
+                        .join(', ')
+                    : '09.00'}
+                </span>
+              </div>
+              <div className="sw-info-row">
                 <span className="sw-info-label">Pengingat</span>
                 <span className="sw-info-value">
-                  {habit.reminderTime ?? 'Tidak ada'}
+                  {habit.reminderEnabled
+                    ? `Aktif · ${formatReminderOffsetLabel(habit.reminderOffsetMin)}`
+                    : 'Mati'}
                 </span>
               </div>
             </div>

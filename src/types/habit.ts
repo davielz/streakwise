@@ -116,6 +116,9 @@ export interface HabitFormInput {
   daysOfWeek: WeekdayNumber[];
   timesPerWeek: number;
   startDate: string;
-  reminderTime: string; // '' jika kosong
+  habitTimes: string[]; // Daftar HH:mm unik terurut, minimal 1 maks 10
+  reminderEnabled: boolean;
+  reminderOffsetMin: number; // 0 | 5 | 10 | 15 | 30 | 60
+  reminderTime: string; // Dipertahankan untuk kompatibilitas kolom lama
   description: string;
 }

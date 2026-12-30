@@ -8,23 +8,29 @@ import {
   IonIcon,
   IonModal,
   IonTitle,
+  IonToggle,
   IonToolbar,
 } from '@ionic/react';
 import {
   addOutline,
   checkmarkOutline,
   removeOutline,
+  trashOutline,
 } from 'ionicons/icons';
 import {
   CUSTOM_UNIT_OPTION,
+  DEFAULT_HABIT_TIME,
   HABIT_COLORS,
   HABIT_COLOR_MAP,
+  MAX_HABIT_TIMES,
   PRESET_UNITS,
+  REMINDER_OFFSET_OPTIONS,
   WEEKDAYS,
   getContrastIconColor,
   getHabitIconLabel,
   getHabitIconSrc,
 } from '../constants/habitOptions';
+import { requestNotificationPermission } from '../services/notifications';
 import IconPickerModal from './IconPickerModal';
 import {
   classifyGoalChange,
@@ -88,6 +94,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     unit?: boolean;
     startDate?: boolean;
     frequency?: boolean;
+    habitTimes?: boolean;
   }>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -96,6 +103,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     null,
   );
   const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
+  const [notifDeniedMsg, setNotifDeniedMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -110,6 +118,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     setShowDiscardAlert(false);
     setGoalChangeAlertMsg(null);
     setIsIconPickerOpen(false);
+    setNotifDeniedMsg(null);
   }, [isOpen, editingHabit, today, availableUnits]);
 
   const errors = useMemo(() => validateHabitForm(form, today), [form, today]);
@@ -186,6 +195,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
       unit: true,
       startDate: true,
       frequency: true,
+      habitTimes: true,
     });
     if (!isValid || isSaving) return;
 
@@ -213,6 +223,73 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     }
 
     await performSave();
+  };
+
+  const handleAddTime = () => {
+    setTouched((prev) => ({ ...prev, habitTimes: true }));
+    setForm((prev) => {
+      if (prev.habitTimes.length >= MAX_HABIT_TIMES) return prev;
+      const used = new Set(prev.habitTimes);
+      let candidate = DEFAULT_HABIT_TIME;
+      if (used.has(candidate)) {
+        for (let h = 0; h < 24; h += 1) {
+          const next = `${String(h).padStart(2, '0')}:00`;
+          if (!used.has(next)) {
+            candidate = next;
+            break;
+          }
+        }
+      }
+      return {
+        ...prev,
+        habitTimes: [...prev.habitTimes, candidate].sort(),
+      };
+    });
+  };
+
+  const handleUpdateTime = (index: number, value: string) => {
+    setTouched((prev) => ({ ...prev, habitTimes: true }));
+    setForm((prev) => {
+      const next = [...prev.habitTimes];
+      next[index] = value;
+      return { ...prev, habitTimes: next };
+    });
+  };
+
+  const handleSortTimesOnBlur = () => {
+    setForm((prev) => ({
+      ...prev,
+      habitTimes: [...prev.habitTimes].sort(),
+    }));
+  };
+
+  const handleRemoveTime = (index: number) => {
+    setTouched((prev) => ({ ...prev, habitTimes: true }));
+    setForm((prev) => {
+      if (prev.habitTimes.length <= 1) return prev;
+      return {
+        ...prev,
+        habitTimes: prev.habitTimes.filter((_, idx) => idx !== index),
+      };
+    });
+  };
+
+  const handleToggleReminder = async (enabled: boolean) => {
+    if (!enabled) {
+      setNotifDeniedMsg(null);
+      setForm((prev) => ({ ...prev, reminderEnabled: false }));
+      return;
+    }
+    const granted = await requestNotificationPermission();
+    if (!granted) {
+      setNotifDeniedMsg(
+        'Izin notifikasi ditolak. Aktifkan di Pengaturan HP > Aplikasi > Streakwise > Notifikasi.',
+      );
+      setForm((prev) => ({ ...prev, reminderEnabled: false }));
+      return;
+    }
+    setNotifDeniedMsg(null);
+    setForm((prev) => ({ ...prev, reminderEnabled: true }));
   };
 
   return (
@@ -663,38 +740,102 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             )}
           </div>
 
-          {/* 6. Pengingat */}
-          <div className="sw-field">
-            <div className="sw-label-row">
-              <label htmlFor="habit-reminder" className="sw-label">
-                Pengingat
-              </label>
-              {form.reminderTime && (
-                <button
-                  type="button"
-                  className="sw-link-btn"
-                  onClick={() => setForm((prev) => ({ ...prev, reminderTime: '' }))}
-                >
-                  Hapus jam
-                </button>
-              )}
+          {/* 7. Waktu kebiasaan (PRD 6.6) */}
+          <fieldset className="sw-fieldset">
+            <legend className="sw-label">
+              Waktu kebiasaan{' '}
+              <span className="sw-required" aria-hidden="true">*</span>
+            </legend>
+            <div className="sw-times-list">
+              {form.habitTimes.map((timeVal, idx) => (
+                <div key={idx} className="sw-time-row">
+                  <input
+                    type="time"
+                    className="sw-input sw-time-input"
+                    aria-label={`Waktu kebiasaan ${idx + 1}`}
+                    value={timeVal}
+                    onChange={(e) => handleUpdateTime(idx, e.target.value)}
+                    onBlur={handleSortTimesOnBlur}
+                  />
+                  <button
+                    type="button"
+                    className="sw-time-delete-btn"
+                    aria-label={`Hapus waktu ${timeVal}`}
+                    disabled={form.habitTimes.length <= 1}
+                    onClick={() => handleRemoveTime(idx)}
+                  >
+                    <IonIcon icon={trashOutline} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
             </div>
-            <input
-              id="habit-reminder"
-              name="reminderTime"
-              type="time"
-              className="sw-input"
-              value={form.reminderTime}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, reminderTime: e.target.value }))
-              }
-            />
+            {form.habitTimes.length < MAX_HABIT_TIMES && (
+              <button
+                type="button"
+                className="sw-chip sw-add-time-btn"
+                onClick={handleAddTime}
+              >
+                + Tambah waktu
+              </button>
+            )}
+            {touched.habitTimes && errors.habitTimes && (
+              <span className="sw-field-error" role="alert">
+                {errors.habitTimes}
+              </span>
+            )}
+          </fieldset>
+
+          {/* 8. Pengingat (PRD 6.6) */}
+          <div className="sw-field">
+            <div className="sw-reminder-toggle-row">
+              <span className="sw-label">Pengingat</span>
+              <IonToggle
+                checked={form.reminderEnabled}
+                aria-label="Aktifkan pengingat"
+                onIonChange={(e) => {
+                  void handleToggleReminder(Boolean(e.detail.checked));
+                }}
+              />
+            </div>
+
+            {form.reminderEnabled && (
+              <div className="sw-field">
+                <label htmlFor="habit-reminder-offset" className="sw-caption">
+                  Ingatkan
+                </label>
+                <select
+                  id="habit-reminder-offset"
+                  className="sw-input"
+                  value={form.reminderOffsetMin}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      reminderOffsetMin: Number(e.target.value),
+                    }))
+                  }
+                >
+                  {REMINDER_OFFSET_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {notifDeniedMsg && (
+              <span className="sw-field-error" role="alert">
+                {notifDeniedMsg}
+              </span>
+            )}
+
             <span className="sw-caption">
-              Opsional. Waktu pengingat dapat meleset sedikit tanpa alarm presisi.
+              Pengingat berlaku untuk semua waktu kebiasaan di atas. Waktu dapat
+              meleset sedikit tanpa alarm presisi.
             </span>
           </div>
 
-          {/* 7. Deskripsi */}
+          {/* 9. Deskripsi */}
           <div className="sw-field">
             <label htmlFor="habit-description" className="sw-label">
               Deskripsi

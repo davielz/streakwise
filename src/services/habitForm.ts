@@ -2,7 +2,9 @@ import {
   CUSTOM_UNIT_OPTION,
   DEFAULT_HABIT_COLOR,
   DEFAULT_HABIT_ICON,
+  DEFAULT_HABIT_TIME,
   HABIT_COLOR_MAP,
+  MAX_HABIT_TIMES,
   PRESET_UNITS,
   WEEKDAYS,
 } from '../constants/habitOptions';
@@ -71,6 +73,19 @@ export function toGoalConfig(input: HabitFormInput): GoalConfig {
   };
 }
 
+const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function normalizeHabitTimes(times: readonly string[]): string[] {
+  const unique = new Set<string>();
+  for (const raw of times) {
+    const t = raw.trim();
+    if (HHMM_REGEX.test(t)) {
+      unique.add(t);
+    }
+  }
+  return Array.from(unique).sort();
+}
+
 export function createEmptyHabitForm(today: string): HabitFormInput {
   return {
     name: '',
@@ -85,6 +100,9 @@ export function createEmptyHabitForm(today: string): HabitFormInput {
     daysOfWeek: [1, 2, 3, 4, 5],
     timesPerWeek: 3,
     startDate: today,
+    habitTimes: [DEFAULT_HABIT_TIME],
+    reminderEnabled: false,
+    reminderOffsetMin: 0,
     reminderTime: '',
     description: '',
   };
@@ -98,6 +116,7 @@ export function habitToFormInput(
   const normalizedUnit = normalizeUnit(goal.unit);
   const isKnownUnit =
     normalizedUnit !== null && availableUnits.includes(normalizedUnit);
+  const sortedTimes = normalizeHabitTimes(habit.habitTimes.map((t) => t.time));
 
   return {
     name: habit.name,
@@ -125,6 +144,9 @@ export function habitToFormInput(
         ? habit.currentFrequency.timesPerWeek
         : 3,
     startDate: habit.startDate,
+    habitTimes: sortedTimes.length > 0 ? sortedTimes : [DEFAULT_HABIT_TIME],
+    reminderEnabled: habit.reminderEnabled,
+    reminderOffsetMin: habit.reminderOffsetMin,
     reminderTime: habit.reminderTime ?? '',
     description: habit.description ?? '',
   };
@@ -168,6 +190,7 @@ export interface HabitFormErrors {
   unit?: string;
   frequency?: string;
   startDate?: string;
+  habitTimes?: string;
   reminderTime?: string;
 }
 
@@ -229,8 +252,17 @@ export function validateHabitForm(
     errors.startDate = 'Tanggal mulai tidak boleh di masa depan.';
   }
 
-  if (input.reminderTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.reminderTime)) {
-    errors.reminderTime = 'Format jam pengingat tidak valid (JJ:MM).';
+  if (input.habitTimes.length === 0) {
+    errors.habitTimes = 'Minimal satu waktu kebiasaan wajib diisi.';
+  } else if (input.habitTimes.length > MAX_HABIT_TIMES) {
+    errors.habitTimes = `Maksimal ${MAX_HABIT_TIMES} waktu kebiasaan.`;
+  } else {
+    const trimmed = input.habitTimes.map((t) => t.trim());
+    if (trimmed.some((t) => !HHMM_REGEX.test(t))) {
+      errors.habitTimes = 'Format jam harus JJ:MM (24 jam).';
+    } else if (new Set(trimmed).size !== trimmed.length) {
+      errors.habitTimes = 'Tidak boleh ada waktu kebiasaan yang kembar.';
+    }
   }
 
   return errors;
@@ -251,7 +283,21 @@ export function isHabitFormDirty(
   if (initial.checkMode !== current.checkMode) return true;
   if (initial.frequencyType !== current.frequencyType) return true;
   if (initial.startDate !== current.startDate) return true;
-  if (initial.reminderTime !== current.reminderTime) return true;
+  if (initial.reminderEnabled !== current.reminderEnabled) return true;
+  if (
+    current.reminderEnabled &&
+    initial.reminderOffsetMin !== current.reminderOffsetMin
+  ) {
+    return true;
+  }
+  const initTimes = [...initial.habitTimes].map((t) => t.trim()).sort();
+  const currTimes = [...current.habitTimes].map((t) => t.trim()).sort();
+  if (
+    initTimes.length !== currTimes.length ||
+    initTimes.some((t, i) => t !== currTimes[i])
+  ) {
+    return true;
+  }
   if (initial.description !== current.description) return true;
 
   if (current.habitType === 'count') {

@@ -224,4 +224,31 @@ describe('habitForm (pure logic)', () => {
     expect(units).toContain('push-up');
     expect(units).toContain('set');
   });
+
+  it('validates habit times (min 1, max 10, unique, HH:mm) and dirty reminder state', () => {
+    const base = { ...createEmptyHabitForm(today), name: 'Minum air' };
+    expect(base.habitTimes).toEqual(['09:00']);
+    expect(base.reminderEnabled).toBe(false);
+    expect(isHabitFormValid(base, today)).toBe(true);
+
+    expect(validateHabitForm({ ...base, habitTimes: [] }, today).habitTimes).toBeTruthy();
+    expect(
+      validateHabitForm({ ...base, habitTimes: ['09:00', '09:00'] }, today).habitTimes,
+    ).toBeTruthy();
+    expect(
+      validateHabitForm({ ...base, habitTimes: ['25:00'] }, today).habitTimes,
+    ).toBeTruthy();
+    expect(
+      validateHabitForm(
+        {
+          ...base,
+          habitTimes: Array.from({ length: 11 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
+        },
+        today,
+      ).habitTimes,
+    ).toBeTruthy();
+
+    expect(isHabitFormDirty(base, { ...base, habitTimes: ['07:00', '09:00'] })).toBe(true);
+    expect(isHabitFormDirty(base, { ...base, reminderEnabled: true })).toBe(true);
+  });
 });

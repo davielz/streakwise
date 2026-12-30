@@ -400,5 +400,33 @@ export const PRESET_UNITS = [
 
 export const CUSTOM_UNIT_OPTION = '__custom__';
 
+export const DEFAULT_HABIT_TIME = '09:00';
+export const MAX_HABIT_TIMES = 10;
+
+export interface ReminderOffsetOption {
+  value: number;
+  label: string;
+}
+
+export const REMINDER_OFFSET_OPTIONS: readonly ReminderOffsetOption[] = [
+  { value: 0, label: 'Tepat waktu' },
+  { value: 5, label: '5 menit sebelumnya' },
+  { value: 10, label: '10 menit sebelumnya' },
+  { value: 15, label: '15 menit sebelumnya' },
+  { value: 30, label: '30 menit sebelumnya' },
+  { value: 60, label: '1 jam sebelumnya' },
+];
+
+export function formatReminderOffsetLabel(offsetMin: number): string {
+  return (
+    REMINDER_OFFSET_OPTIONS.find((o) => o.value === offsetMin)?.label ??
+    'Tepat waktu'
+  );
+}
+
+export function formatTimeDisplayId(hhmm: string): string {
+  return hhmm.trim().replace(':', '.');
+}
+
 export const DEFAULT_HABIT_ICON = 'water';
 export const DEFAULT_HABIT_COLOR: HabitColorKey = 'orange';
