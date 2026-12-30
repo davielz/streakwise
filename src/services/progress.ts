@@ -1,6 +1,5 @@
 import {
   addDays,
-  addMonths,
   endOfMonth,
   endOfYear,
   getDaysInMonth,
@@ -10,6 +9,7 @@ import {
 import type { HabitWithMeta } from '../types/habit';
 import {
   formatLocalDate,
+  formatReadableLocalDate,
   getShortDayLabel,
   getWeekdayNumber,
   parseLocalDate,
@@ -19,6 +19,7 @@ import {
   STREAK_MILESTONES,
   type MilestoneCategory,
 } from './milestones';
+import { getRollingHeatmapRange } from './heatmap';
 import { getEffectiveFrequencyOnDate } from './schedule';
 import { calculateHabitStats, isPausedOnDate } from './stats';
 
@@ -228,6 +229,72 @@ function getDailyPerfectInfo(
   return { scheduled, completed };
 }
 
+export interface DailySummary {
+  completed: number;
+  total: number;
+  ratio: number;
+  isAllDone: boolean;
+  isToday: boolean;
+  title: string | null;
+  subtitle: string;
+}
+
+/**
+ * Menghitung ringkasan gunung harian (X dari Y selesai) untuk tanggal terpilih (PRD 4.3).
+ * Aturan Y sama dengan hari sempurna: habit aktif yang sudah mulai, tidak ditunda/diarsipkan,
+ * dan bukan bertipe "X kali seminggu".
+ */
+export function calculateDailySummary(
+  habits: readonly HabitWithMeta[],
+  selectedDate: string,
+  today: string,
+): DailySummary {
+  const activeHabits = habits.filter((h) => h.archivedAt === null);
+  const { scheduled: total, completed } = getDailyPerfectInfo(
+    activeHabits,
+    selectedDate,
+  );
+  const isToday = selectedDate === today;
+  const isAllDone = total > 0 && completed === total;
+  const ratio = total > 0 ? Math.min(1, completed / total) : 0;
+  const shortDate = formatReadableLocalDate(selectedDate).replace(/ \d{4}$/, '');
+
+  if (total === 0) {
+    return {
+      completed: 0,
+      total: 0,
+      ratio: 0,
+      isAllDone: false,
+      isToday,
+      title: null,
+      subtitle: isToday
+        ? 'Tidak ada jadwal hari ini.'
+        : `Tidak ada jadwal · ${shortDate}`,
+    };
+  }
+
+  let subtitle: string;
+  if (!isToday) {
+    subtitle = shortDate;
+  } else if (completed === 0) {
+    subtitle = 'Mulai dari satu langkah kecil.';
+  } else if (isAllDone) {
+    subtitle = 'Puncak hari ini tercapai.';
+  } else {
+    subtitle = 'Tinggal sedikit lagi.';
+  }
+
+  return {
+    completed,
+    total,
+    ratio,
+    isAllDone,
+    isToday,
+    title: `${completed} dari ${total} selesai`,
+    subtitle,
+  };
+}
+
 export function calculateProgressSummary(
   habits: readonly HabitWithMeta[],
   period: ProgressPeriod,
@@ -362,14 +429,9 @@ export function buildCombinedHeatmap(
   today: string,
 ): CombinedHeatmapGrid {
   const activeHabits = habits.filter((h) => h.archivedAt === null);
-  const todayMonth = startOfMonth(parseLocalDate(today));
-  const rangeStartDate = addMonths(todayMonth, -11);
-  const rangeEndDate = endOfMonth(todayMonth);
-  const rangeStart = formatLocalDate(rangeStartDate);
-  const rangeEnd = formatLocalDate(rangeEndDate);
-
-  const gridStart = getMondayOfWeek(rangeStartDate);
-  const gridEnd = getSundayOfWeek(rangeEndDate);
+  const { rangeStart, rangeEnd } = getRollingHeatmapRange(today, 12);
+  const gridStart = parseLocalDate(rangeStart);
+  const gridEnd = parseLocalDate(rangeEnd);
 
   const cells: CombinedHeatmapCell[] = [];
   const monthLabels: { label: string; col: number }[] = [];
@@ -379,25 +441,11 @@ export function buildCombinedHeatmap(
   let col = 0;
 
   while (cursor <= gridEnd) {
-    let firstInRange: string | null = null;
+    const weekFirstDate = formatLocalDate(cursor);
     for (let row = 0; row < 7; row += 1) {
       const dateStr = formatLocalDate(cursor);
-      const inRange = dateStr >= rangeStart && dateStr <= rangeEnd;
-      if (inRange && firstInRange === null) {
-        firstInRange = dateStr;
-      }
 
-      if (!inRange) {
-        cells.push({
-          date: dateStr,
-          row,
-          col,
-          level: -1,
-          completed: 0,
-          scheduled: 0,
-          inRange: false,
-        });
-      } else if (dateStr > today) {
+      if (dateStr > today) {
         cells.push({
           date: dateStr,
           row,
@@ -411,10 +459,10 @@ export function buildCombinedHeatmap(
         const { scheduled, completed } = getDailyPerfectInfo(activeHabits, dateStr);
         let level: CombinedHeatmapCell['level'] = 0;
         if (scheduled > 0 && completed > 0) {
-          const ratio = completed / scheduled;
-          if (ratio >= 1) level = 4;
-          else if (ratio >= 0.75) level = 3;
-          else if (ratio >= 0.5) level = 2;
+          const pct = Math.round((completed / scheduled) * 100);
+          if (pct >= 100) level = 4;
+          else if (pct >= 67) level = 3;
+          else if (pct >= 34) level = 2;
           else level = 1;
         }
         cells.push({
@@ -431,16 +479,14 @@ export function buildCombinedHeatmap(
       cursor = addDays(cursor, 1);
     }
 
-    if (firstInRange) {
-      const monthKey = firstInRange.slice(0, 7);
-      if (monthKey !== lastLabeledMonth) {
-        const monthIdx = Number(firstInRange.slice(5, 7)) - 1;
-        monthLabels.push({
-          label: MONTH_SHORT_ID[monthIdx] ?? '',
-          col,
-        });
-        lastLabeledMonth = monthKey;
-      }
+    const monthKey = weekFirstDate.slice(0, 7);
+    if (monthKey !== lastLabeledMonth) {
+      const monthIdx = Number(weekFirstDate.slice(5, 7)) - 1;
+      monthLabels.push({
+        label: MONTH_SHORT_ID[monthIdx] ?? '',
+        col,
+      });
+      lastLabeledMonth = monthKey;
     }
 
     col += 1;

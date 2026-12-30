@@ -41,11 +41,14 @@ const sampleTables: BackupDatabaseTables = {
     },
   ],
   settings: [{ key: 'show_card_heatmap', value: '1' }],
+  badge_celebrations: [
+    { habit_id: 'h1', badge_key: 'rep_1', celebrated_at: '2026-12-21T08:00:00' },
+  ],
 };
 
 describe('backup service (pure logic)', () => {
   it('builds valid JSON and validates round-trip payload', () => {
-    const json = buildBackupJson(sampleTables, '1.0.0', new Date(2026, 11, 28, 12, 0, 0));
+    const json = buildBackupJson(sampleTables, '1.1.0', new Date(2026, 11, 28, 12, 0, 0));
     const result = validateBackupPayload(json);
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -55,8 +58,34 @@ describe('backup service (pure logic)', () => {
         pausesCount: 1,
         frequencyHistoryCount: 1,
         settingsCount: 1,
+        badgeCelebrationsCount: 1,
       });
       expect(result.payload.data.habits[0].name).toBe('Baca 10 halaman');
+      expect(result.payload.data.badge_celebrations).toEqual([
+        { habit_id: 'h1', badge_key: 'rep_1', celebrated_at: '2026-12-21T08:00:00' },
+      ]);
+    }
+  });
+
+  it('imports v1.0.0 backups without badge_celebrations seamlessly', () => {
+    const v1Payload = {
+      app: 'streakwise',
+      schemaVersion: 1,
+      appVersion: '1.0.0',
+      exportedAt: '2026-12-28T12:00:00',
+      data: {
+        habits: sampleTables.habits,
+        check_ins: sampleTables.check_ins,
+        pauses: sampleTables.pauses,
+        frequency_history: sampleTables.frequency_history,
+        settings: sampleTables.settings,
+      },
+    };
+    const result = validateBackupPayload(JSON.stringify(v1Payload));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.summary.badgeCelebrationsCount).toBe(0);
+      expect(result.payload.data.badge_celebrations).toEqual([]);
     }
   });
 

@@ -30,13 +30,16 @@ import './theme/variables.css';
 import { ThemeProvider, useTheme } from './components/ThemeContext';
 import AppTabs from './components/AppTabs';
 import BackButtonHandler from './components/BackButtonHandler';
+import BadgeCelebrationModal from './components/BadgeCelebrationModal';
 import LoadingScreen from './components/LoadingScreen';
 import ArchivePage from './pages/ArchivePage';
 import SettingsPage from './pages/SettingsPage';
 import MilestonesPage from './pages/MilestonesPage';
+import { habitRepository } from './db/habitRepository';
 import { initDatabase } from './db/sqlite';
 import { useDayRollover } from './hooks/useDayRollover';
 import { useHabitStore } from './store/useHabitStore';
+import { getTodayLocalDate } from './utils/date';
 
 setupIonicReact({ mode: 'md' });
 
@@ -46,6 +49,8 @@ const AppShell: React.FC = () => {
   const { resolved } = useTheme();
   const syncToday = useHabitStore((s) => s.syncToday);
   const syncNotifications = useHabitStore((s) => s.syncNotifications);
+  const celebrationItems = useHabitStore((s) => s.celebrationItems);
+  const dismissCelebration = useHabitStore((s) => s.dismissCelebration);
   const [isReady, setIsReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
@@ -63,6 +68,7 @@ const AppShell: React.FC = () => {
 
     try {
       await initDatabase();
+      await habitRepository.ensureBadgeCelebrationsSeeded(getTodayLocalDate());
       await useHabitStore.getState().loadHabits();
       void useHabitStore.getState().syncNotifications(false);
 
@@ -131,6 +137,10 @@ const AppShell: React.FC = () => {
               <Route path="*" element={<Navigate to="/tabs/habits" replace />} />
             </Routes>
           </IonRouterOutlet>
+          <BadgeCelebrationModal
+            items={celebrationItems}
+            onClose={dismissCelebration}
+          />
         </IonReactRouter>
       )}
     </>

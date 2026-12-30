@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildHeatmapGrid,
   getCardHeatmapWindow,
   getDetailHeatmapWindow,
+  type HeatmapCell,
 } from '../services/heatmap';
+import { formatReadableLocalDate } from '../utils/date';
 
 interface HabitHeatmapProps {
   variant: 'card' | 'detail';
@@ -11,13 +13,23 @@ interface HabitHeatmapProps {
   today: string;
   checkIns: readonly string[];
   colorCssVar: string;
+  scrollTrigger?: number;
+  pulseDate?: string | null;
+  pulseKey?: number;
 }
 
-const DAY_ROW_LABELS: Record<number, string> = {
-  0: 'Sen',
-  2: 'Rab',
-  4: 'Jum',
-};
+const FIXED_DAY_LABELS = ['Sen', '', 'Rab', '', 'Jum', '', 'Min'] as const;
+
+function getDetailStatusLabel(state: HeatmapCell['state']): string {
+  switch (state) {
+    case 'checked':
+      return 'Selesai';
+    case 'pre-start':
+      return 'Sebelum tanggal mulai';
+    default:
+      return 'Belum selesai';
+  }
+}
 
 const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
   variant,
@@ -25,13 +37,20 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
   today,
   checkIns,
   colorCssVar,
+  scrollTrigger = 0,
+  pulseDate = null,
+  pulseKey = 0,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [selectedCell, setSelectedCell] = useState<{
+    date: string;
+    state: HeatmapCell['state'];
+  } | null>(null);
 
   const grid = useMemo(() => {
     const windowRange =
       variant === 'card'
-        ? getCardHeatmapWindow(startDate, today)
+        ? getCardHeatmapWindow(today)
         : getDetailHeatmapWindow(startDate, today);
 
     return buildHeatmapGrid({
@@ -42,105 +61,144 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
     });
   }, [variant, startDate, today, checkIns]);
 
-  const cellSize = variant === 'card' ? 4 : 12;
-  const gap = variant === 'card' ? 1.5 : 3;
-  const step = cellSize + gap;
-  const leftPad = variant === 'detail' ? 30 : 0;
-  const topPad = variant === 'detail' ? 18 : 0;
-  const gridWidth = Math.max(1, grid.columns * step - gap);
-  const gridHeight = 7 * step - gap;
-  const totalWidth = leftPad + gridWidth;
-  const totalHeight = topPad + gridHeight;
+  const monthLabelByCol = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const m of grid.monthLabels) {
+      map.set(m.col, m.label);
+    }
+    return map;
+  }, [grid.monthLabels]);
+
+  useEffect(() => {
+    setSelectedCell(null);
+  }, [startDate, today]);
 
   useEffect(() => {
     if (variant !== 'detail' || !scrollRef.current) return;
-    // Posisi awal di bulan terbaru (kanan bila melewati hari ini, atau posisi bulan today)
-    const todayPrefix = today.slice(0, 7);
-    const targetCell = grid.cells.find(
-      (c) => c.date.startsWith(todayPrefix) && c.state !== 'outside',
-    );
     const el = scrollRef.current;
-    if (targetCell) {
-      const targetX = leftPad + targetCell.col * step;
-      el.scrollLeft = Math.max(0, targetX - el.clientWidth + 70);
-    } else {
+    const rafId = window.requestAnimationFrame(() => {
       el.scrollLeft = el.scrollWidth;
-    }
-  }, [variant, today, grid, leftPad, step]);
-
-  const svgElement = (
-    <svg
-      className={`sw-heatmap-svg sw-heatmap-${variant}`}
-      viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-      width={variant === 'card' ? '100%' : totalWidth}
-      height={variant === 'card' ? undefined : totalHeight}
-      role="img"
-      aria-label="Heatmap konsistensi habit"
-    >
-      {variant === 'detail' &&
-        grid.monthLabels.map((m) => (
-          <text
-            key={`${m.label}-${m.col}`}
-            x={leftPad + m.col * step}
-            y={12}
-            className="sw-heatmap-label"
-          >
-            {m.label}
-          </text>
-        ))}
-
-      {variant === 'detail' &&
-        Object.entries(DAY_ROW_LABELS).map(([rowStr, label]) => {
-          const row = Number(rowStr);
-          return (
-            <text
-              key={label}
-              x={0}
-              y={topPad + row * step + cellSize - 2}
-              className="sw-heatmap-label"
-            >
-              {label}
-            </text>
-          );
-        })}
-
-      {grid.cells.map((cell) => {
-        if (cell.state === 'outside') return null;
-        const fill =
-          cell.state === 'checked'
-            ? colorCssVar
-            : cell.state === 'empty'
-              ? 'var(--sw-heatmap-empty)'
-              : 'var(--sw-heatmap-future)';
-
-        return (
-          <rect
-            key={cell.date}
-            x={leftPad + cell.col * step}
-            y={topPad + cell.row * step}
-            width={cellSize}
-            height={cellSize}
-            rx={variant === 'card' ? 1 : 2.5}
-            fill={fill}
-          />
-        );
-      })}
-    </svg>
-  );
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [variant, grid.columns, scrollTrigger]);
 
   if (variant === 'card') {
-    return <div className="sw-heatmap-card-wrap">{svgElement}</div>;
+    const cellSize = 4;
+    const gap = 1.5;
+    const step = cellSize + gap;
+    const totalWidth = Math.max(1, grid.columns * step - gap);
+    const totalHeight = 7 * step - gap;
+
+    return (
+      <div className="sw-heatmap-card-wrap">
+        <svg
+          className="sw-heatmap-svg sw-heatmap-card"
+          viewBox={`0 0 ${totalWidth} ${totalHeight}`}
+          width="100%"
+          role="img"
+          aria-label="Heatmap konsistensi habit 6 bulan terakhir"
+        >
+          {grid.cells.map((cell) => {
+            const isChecked = cell.state === 'checked';
+            const fill = isChecked
+              ? colorCssVar
+              : 'var(--sw-heatmap-empty)';
+            const isPulsing =
+              isChecked && pulseKey > 0 && pulseDate === cell.date;
+
+            return (
+              <rect
+                key={isPulsing ? `${cell.date}-${pulseKey}` : cell.date}
+                x={cell.col * step}
+                y={cell.row * step}
+                width={cellSize}
+                height={cellSize}
+                rx={1}
+                fill={fill}
+                className={isPulsing ? 'sw-heatmap-cell-pulse' : undefined}
+              />
+            );
+          })}
+        </svg>
+      </div>
+    );
   }
 
   return (
-    <div
-      ref={scrollRef}
-      className="sw-heatmap-detail-scroll"
-      tabIndex={0}
-      role="region"
-      aria-label="Heatmap detail habit"
-    >
-      {svgElement}
+    <div className="sw-detail-heatmap">
+      <div className="sw-heatmap-fixed-layout">
+        <div className="sw-detail-days" aria-hidden="true">
+          <span />
+          {FIXED_DAY_LABELS.map((label, idx) => (
+            <span key={idx}>{label}</span>
+          ))}
+        </div>
+
+        <div
+          ref={scrollRef}
+          className="sw-heatmap-detail-scroll sw-detail-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Heatmap detail habit"
+        >
+          <div className="sw-detail-grid">
+            {Array.from({ length: grid.columns }, (_, colIdx) => {
+              const colCells = grid.cells.slice(colIdx * 7, colIdx * 7 + 7);
+              const monthLabel = monthLabelByCol.get(colIdx) ?? '';
+
+              return (
+                <React.Fragment key={colIdx}>
+                  <span className="sw-detail-month" aria-hidden="true">
+                    {monthLabel}
+                  </span>
+                  {colCells.map((cell) => {
+                    if (cell.state === 'future') {
+                      return (
+                        <span
+                          key={cell.date}
+                          className="sw-detail-cell-spacer"
+                          aria-hidden="true"
+                        />
+                      );
+                    }
+
+                    const isToday = cell.date === today;
+                    const isChecked = cell.state === 'checked';
+                    const isPreStart = cell.state === 'pre-start';
+                    const statusLabel = getDetailStatusLabel(cell.state);
+
+                    return (
+                      <button
+                        key={cell.date}
+                        type="button"
+                        className={`sw-detail-cell${isPreStart ? ' is-pre-start' : ''}${isToday ? ' is-today' : ''}`}
+                        style={
+                          isChecked
+                            ? { backgroundColor: colorCssVar }
+                            : undefined
+                        }
+                        aria-label={`${formatReadableLocalDate(cell.date)}, ${statusLabel}`}
+                        onClick={() =>
+                          setSelectedCell({
+                            date: cell.date,
+                            state: cell.state,
+                          })
+                        }
+                      />
+                    );
+                  })}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <p className="sw-detail-cell-info" aria-live="polite">
+        {selectedCell
+          ? `${formatReadableLocalDate(selectedCell.date)} — ${getDetailStatusLabel(selectedCell.state)}`
+          : 'Ketuk kotak untuk melihat tanggalnya.'}
+      </p>
     </div>
   );
 };

@@ -68,12 +68,19 @@ export interface SettingBackupRow {
   value: string;
 }
 
+export interface BadgeCelebrationBackupRow {
+  habit_id: string;
+  badge_key: string;
+  celebrated_at: string;
+}
+
 export interface BackupDatabaseTables {
   habits: HabitBackupRow[];
   check_ins: CheckInBackupRow[];
   pauses: PauseBackupRow[];
   frequency_history: FrequencyHistoryBackupRow[];
   settings: SettingBackupRow[];
+  badge_celebrations?: BadgeCelebrationBackupRow[];
 }
 
 export interface StreakwiseBackupPayload {
@@ -90,6 +97,7 @@ export interface BackupValidationSummary {
   pausesCount: number;
   frequencyHistoryCount: number;
   settingsCount: number;
+  badgeCelebrationsCount: number;
 }
 
 export type BackupValidationResult =
@@ -162,13 +170,21 @@ export function validateBackupPayload(rawJson: string): BackupValidationResult {
     return { ok: false, error: 'Bagian data di file cadangan tidak ditemukan.' };
   }
 
-  const { habits, check_ins, pauses, frequency_history, settings } = parsed.data;
+  const {
+    habits,
+    check_ins,
+    pauses,
+    frequency_history,
+    settings,
+    badge_celebrations,
+  } = parsed.data;
   if (
     !Array.isArray(habits) ||
     !Array.isArray(check_ins) ||
     !Array.isArray(pauses) ||
     !Array.isArray(frequency_history) ||
-    !Array.isArray(settings)
+    !Array.isArray(settings) ||
+    (badge_celebrations !== undefined && !Array.isArray(badge_celebrations))
   ) {
     return { ok: false, error: 'Tabel data pada file cadangan tidak lengkap.' };
   }
@@ -312,6 +328,34 @@ export function validateBackupPayload(rawJson: string): BackupValidationResult {
     validSettings.push({ key: row.key, value: row.value });
   }
 
+  const validBadgeCelebrations: BadgeCelebrationBackupRow[] = [];
+  const celebrationKeys = new Set<string>();
+  if (Array.isArray(badge_celebrations)) {
+    for (const row of badge_celebrations) {
+      if (
+        !isObject(row) ||
+        !isString(row.habit_id) ||
+        !habitIds.has(row.habit_id) ||
+        !isString(row.badge_key) ||
+        !row.badge_key ||
+        !isString(row.celebrated_at)
+      ) {
+        return {
+          ok: false,
+          error: 'Ada data catatan perayaan badge yang tidak valid di dalam file.',
+        };
+      }
+      const pairKey = `${row.habit_id}:${row.badge_key}`;
+      if (celebrationKeys.has(pairKey)) continue;
+      celebrationKeys.add(pairKey);
+      validBadgeCelebrations.push({
+        habit_id: row.habit_id,
+        badge_key: row.badge_key,
+        celebrated_at: row.celebrated_at,
+      });
+    }
+  }
+
   return {
     ok: true,
     payload: {
@@ -327,6 +371,7 @@ export function validateBackupPayload(rawJson: string): BackupValidationResult {
         pauses: validPauses,
         frequency_history: validFreqs,
         settings: validSettings,
+        badge_celebrations: validBadgeCelebrations,
       },
     },
     summary: {
@@ -335,6 +380,7 @@ export function validateBackupPayload(rawJson: string): BackupValidationResult {
       pausesCount: validPauses.length,
       frequencyHistoryCount: validFreqs.length,
       settingsCount: validSettings.length,
+      badgeCelebrationsCount: validBadgeCelebrations.length,
     },
   };
 }

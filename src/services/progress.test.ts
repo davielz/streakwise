@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HabitWithMeta } from '../types/habit';
 import {
   buildCombinedHeatmap,
+  calculateDailySummary,
   calculateProgressSummary,
   getAchievedMilestones,
   getPeriodBounds,
@@ -174,5 +175,143 @@ describe('progress service (pure logic)', () => {
       'h1:Spark', // 2026-12-22
       'h1:First Step', // 2026-12-20
     ]);
+  });
+});
+
+describe('calculateDailySummary (PRD 4.3)', () => {
+  const today = '2026-12-29'; // Selasa
+
+  it('handles today states: X=0, 0<X<Y, and X=Y', () => {
+    const h1 = makeHabit({ id: 'h1', startDate: '2026-12-20', checkIns: [] });
+    const h2 = makeHabit({ id: 'h2', startDate: '2026-12-20', checkIns: [] });
+
+    expect(calculateDailySummary([h1, h2], today, today)).toMatchObject({
+      completed: 0,
+      total: 2,
+      ratio: 0,
+      isAllDone: false,
+      title: '0 dari 2 selesai',
+      subtitle: 'Mulai dari satu langkah kecil.',
+    });
+
+    const partial = calculateDailySummary(
+      [{ ...h1, checkIns: [today] }, h2],
+      today,
+      today,
+    );
+    expect(partial).toMatchObject({
+      completed: 1,
+      total: 2,
+      ratio: 0.5,
+      isAllDone: false,
+      title: '1 dari 2 selesai',
+      subtitle: 'Tinggal sedikit lagi.',
+    });
+
+    const full = calculateDailySummary(
+      [{ ...h1, checkIns: [today] }, { ...h2, checkIns: [today] }],
+      today,
+      today,
+    );
+    expect(full).toMatchObject({
+      completed: 2,
+      total: 2,
+      ratio: 1,
+      isAllDone: true,
+      title: '2 dari 2 selesai',
+      subtitle: 'Puncak hari ini tercapai.',
+    });
+  });
+
+  it('uses short readable date as subtitle for past dates', () => {
+    const h1 = makeHabit({
+      id: 'h1',
+      startDate: '2026-12-20',
+      checkIns: ['2026-12-28'],
+    });
+    const res = calculateDailySummary([h1], '2026-12-28', today);
+    expect(res).toMatchObject({
+      completed: 1,
+      total: 1,
+      isToday: false,
+      isAllDone: true,
+      title: '1 dari 1 selesai',
+      subtitle: 'Senin, 28 Des',
+    });
+  });
+
+  it('returns Y=0 with hidden title when no habits are scheduled', () => {
+    const futureHabit = makeHabit({
+      id: 'h1',
+      startDate: '2026-12-29',
+    });
+    expect(calculateDailySummary([futureHabit], '2026-12-28', today)).toMatchObject({
+      completed: 0,
+      total: 0,
+      ratio: 0,
+      isAllDone: false,
+      title: null,
+      subtitle: 'Tidak ada jadwal · Senin, 28 Des',
+    });
+    expect(calculateDailySummary([], today, today)).toMatchObject({
+      completed: 0,
+      total: 0,
+      title: null,
+      subtitle: 'Tidak ada jadwal hari ini.',
+    });
+  });
+
+  it('excludes snoozed, archived, and times_per_week habits', () => {
+    const daily = makeHabit({
+      id: 'h1',
+      startDate: '2026-12-20',
+      checkIns: [today],
+    });
+    const snoozed = makeHabit({
+      id: 'h2',
+      startDate: '2026-12-20',
+      pauses: [
+        {
+          id: 'p1',
+          habitId: 'h2',
+          type: 'snooze',
+          startDate: '2026-12-28',
+          endDate: '2026-12-30',
+        },
+      ],
+      checkIns: [today],
+    });
+    const archived = makeHabit({
+      id: 'h3',
+      startDate: '2026-12-20',
+      archivedAt: '2026-12-29T08:00:00',
+      checkIns: [today],
+    });
+    const weekly = makeHabit({
+      id: 'h4',
+      startDate: '2026-12-20',
+      frequencyHistory: [
+        {
+          id: 'f4',
+          habitId: 'h4',
+          effectiveFrom: '2026-12-20',
+          frequencyType: 'times_per_week',
+          daysOfWeek: [],
+          timesPerWeek: 3,
+        },
+      ],
+      checkIns: [],
+    });
+
+    expect(
+      calculateDailySummary([daily, snoozed, archived, weekly], today, today),
+    ).toMatchObject({
+      completed: 1,
+      total: 1,
+      ratio: 1,
+      isAllDone: true,
+      title: '1 dari 1 selesai',
+      subtitle: 'Puncak hari ini tercapai.',
+    });
   });
 });

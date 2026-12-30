@@ -1,5 +1,11 @@
-import { addDays, addMonths, endOfMonth, startOfMonth } from 'date-fns';
-import { formatLocalDate, getWeekdayNumber, parseLocalDate } from '../utils/date';
+import {
+  addDays,
+  addWeeks,
+  endOfWeek,
+  startOfWeek,
+  subMonths,
+} from 'date-fns';
+import { formatLocalDate, parseLocalDate } from '../utils/date';
 
 const MONTH_SHORT_ID = [
   'Jan',
@@ -16,7 +22,14 @@ const MONTH_SHORT_ID = [
   'Des',
 ] as const;
 
-export type HeatmapCellState = 'checked' | 'empty' | 'future' | 'outside';
+export const MIN_DETAIL_HEATMAP_WEEKS = 12;
+
+export type HeatmapCellState =
+  | 'checked'
+  | 'empty'
+  | 'pre-start'
+  | 'future'
+  | 'outside';
 
 export interface HeatmapCell {
   date: string;
@@ -36,65 +49,76 @@ export interface HeatmapGrid {
   monthLabels: HeatmapMonthLabel[];
 }
 
-function getMondayOfWeek(date: Date): Date {
-  const weekday = getWeekdayNumber(formatLocalDate(date)); // 1..7
-  return weekday === 1 ? date : addDays(date, -(weekday - 1));
-}
-
-function getSundayOfWeek(date: Date): Date {
-  const weekday = getWeekdayNumber(formatLocalDate(date)); // 1..7
-  return weekday === 7 ? date : addDays(date, 7 - weekday);
+export interface HeatmapWindowRange {
+  rangeStart: string;
+  rangeEnd: string;
 }
 
 /**
- * Menghitung rentang 12 bulan untuk card heatmap:
- * - Dimulai dari bulan tanggal mulai habit.
- * - Jika usia habit lebih dari 12 bulan (bulan `today` >= 12 bulan setelah bulan `startDate`),
- *   tampilkan 12 bulan terakhir yang berakhir pada bulan `today`.
+ * Fungsi murni rentang heatmap bergulir (minggu mulai Senin, berakhir Minggu minggu berjalan).
+ * PRD 4.5 (6 bulan) dan PRD 9.1 (12 bulan).
  */
-export function getCardHeatmapWindow(
-  startDate: string,
+export function getRollingHeatmapRange(
   today: string,
-): { rangeStart: string; rangeEnd: string } {
-  const startMonth = startOfMonth(parseLocalDate(startDate));
-  const todayMonth = startOfMonth(parseLocalDate(today));
-  const monthDiff =
-    (todayMonth.getFullYear() - startMonth.getFullYear()) * 12 +
-    (todayMonth.getMonth() - startMonth.getMonth());
-
-  const windowStartMonth =
-    monthDiff >= 12 ? addMonths(todayMonth, -11) : startMonth;
-  const windowEndMonth = endOfMonth(addMonths(windowStartMonth, 11));
+  monthsBack: 6 | 12,
+): HeatmapWindowRange {
+  const todayDate = parseLocalDate(today);
+  const anchor = subMonths(todayDate, monthsBack);
+  const start = startOfWeek(anchor, { weekStartsOn: 1 });
+  const end = endOfWeek(todayDate, { weekStartsOn: 1 });
 
   return {
-    rangeStart: formatLocalDate(windowStartMonth),
-    rangeEnd: formatLocalDate(windowEndMonth),
+    rangeStart: formatLocalDate(start),
+    rangeEnd: formatLocalDate(end),
   };
 }
 
 /**
- * Menghitung rentang untuk heatmap detail di Overview:
- * dimulai dari bulan `startDate`, minimal 12 bulan, hingga bulan `today`.
+ * Rentang heatmap card: 6 bulan terakhir sampai Minggu minggu berjalan (PRD 4.5).
+ */
+export function getCardHeatmapWindow(today: string): HeatmapWindowRange {
+  return getRollingHeatmapRange(today, 6);
+}
+
+/**
+ * Rentang heatmap detail di Overview (PRD 5.2):
+ * - Mulai dari minggu tanggal mulai habit.
+ * - Jika belum mencapai `minWeeks`, tambah minggu sebelumnya (kotak pudar).
+ * - Dibatasi maksimal 12 bulan terakhir.
+ * - Berakhir di Minggu minggu berjalan (tanpa minggu masa depan).
  */
 export function getDetailHeatmapWindow(
   startDate: string,
   today: string,
-): { rangeStart: string; rangeEnd: string } {
-  const startMonth = startOfMonth(parseLocalDate(startDate));
-  const todayMonth = startOfMonth(parseLocalDate(today));
-  const minEndMonth = endOfMonth(addMonths(startMonth, 11));
-  const todayMonthEnd = endOfMonth(todayMonth);
+  minWeeks: number = MIN_DETAIL_HEATMAP_WEEKS,
+): HeatmapWindowRange {
+  const todayDate = parseLocalDate(today);
+  const rolling12 = getRollingHeatmapRange(today, 12);
+  const rolling12Start = parseLocalDate(rolling12.rangeStart);
+  const currentWeekMonday = startOfWeek(todayDate, { weekStartsOn: 1 });
+  const habitStartMonday = startOfWeek(parseLocalDate(startDate), {
+    weekStartsOn: 1,
+  });
+  const paddedStartMonday = addWeeks(currentWeekMonday, -(minWeeks - 1));
+
+  let startMonday: Date;
+  if (habitStartMonday < rolling12Start) {
+    startMonday = rolling12Start;
+  } else if (habitStartMonday > paddedStartMonday) {
+    startMonday =
+      paddedStartMonday < rolling12Start ? rolling12Start : paddedStartMonday;
+  } else {
+    startMonday = habitStartMonday;
+  }
 
   return {
-    rangeStart: formatLocalDate(startMonth),
-    rangeEnd: formatLocalDate(
-      todayMonthEnd > minEndMonth ? todayMonthEnd : minEndMonth,
-    ),
+    rangeStart: formatLocalDate(startMonday),
+    rangeEnd: rolling12.rangeEnd,
   };
 }
 
 /**
- * Membangun grid SVG mingguan (kolom = minggu Sen–Min, 7 baris) untuk rentang tanggal lokal.
+ * Membangun grid mingguan (kolom = minggu Sen–Min, 7 baris) untuk rentang tanggal lokal.
  */
 export function buildHeatmapGrid(params: {
   rangeStart: string;
@@ -104,8 +128,12 @@ export function buildHeatmapGrid(params: {
   checkIns: readonly string[];
 }): HeatmapGrid {
   const checkInSet = new Set(params.checkIns);
-  const gridStart = getMondayOfWeek(parseLocalDate(params.rangeStart));
-  const gridEnd = getSundayOfWeek(parseLocalDate(params.rangeEnd));
+  const gridStart = startOfWeek(parseLocalDate(params.rangeStart), {
+    weekStartsOn: 1,
+  });
+  const gridEnd = endOfWeek(parseLocalDate(params.rangeEnd), {
+    weekStartsOn: 1,
+  });
 
   const cells: HeatmapCell[] = [];
   const monthLabels: HeatmapMonthLabel[] = [];
@@ -129,10 +157,12 @@ export function buildHeatmapGrid(params: {
       let state: HeatmapCellState;
       if (!inRange) {
         state = 'outside';
+      } else if (dateStr > params.today) {
+        state = 'future';
+      } else if (dateStr < params.habitStartDate) {
+        state = 'pre-start';
       } else if (checkInSet.has(dateStr)) {
         state = 'checked';
-      } else if (dateStr > params.today || dateStr < params.habitStartDate) {
-        state = 'future';
       } else {
         state = 'empty';
       }

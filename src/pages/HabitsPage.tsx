@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { IonButton, IonContent, IonIcon, IonPage, IonToggle } from '@ionic/react';
+import { IonButton, IonContent, IonIcon, IonPage, IonToast, IonToggle } from '@ionic/react';
 import { checkmarkCircleOutline } from 'ionicons/icons';
 import AppHeader from '../components/AppHeader';
+import DailyMountainCard from '../components/DailyMountainCard';
 import HabitCard from '../components/HabitCard';
 import HabitFormModal from '../components/HabitFormModal';
 import HabitOverviewModal from '../components/HabitOverviewModal';
 import WeeklyCalendar from '../components/WeeklyCalendar';
+import { calculateDailySummary } from '../services/progress';
 import {
   isHabitScheduledOnDate,
   isHabitSnoozedOnDate,
@@ -24,6 +26,8 @@ const HabitsPage: React.FC = () => {
   const createHabit = useHabitStore((s) => s.createHabit);
   const updateHabit = useHabitStore((s) => s.updateHabit);
   const toggleCheckIn = useHabitStore((s) => s.toggleCheckIn);
+  const checkAndCelebrateHabit = useHabitStore((s) => s.checkAndCelebrateHabit);
+  const celebrationCount = useHabitStore((s) => s.celebrationItems.length);
   const snoozeHabit = useHabitStore((s) => s.snoozeHabit);
   const endSnooze = useHabitStore((s) => s.endSnooze);
   const archiveHabit = useHabitStore((s) => s.archiveHabit);
@@ -31,10 +35,16 @@ const HabitsPage: React.FC = () => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitWithMeta | null>(null);
   const [overviewHabitId, setOverviewHabitId] = useState<string | null>(null);
+  const [toastError, setToastError] = useState<string | null>(null);
 
   const overviewHabit = useMemo(
     () => habits.find((h) => h.id === overviewHabitId) ?? null,
     [habits, overviewHabitId],
+  );
+
+  const dailySummary = useMemo(
+    () => calculateDailySummary(habits, selectedDate, today),
+    [habits, selectedDate, today],
   );
 
   const visibleItems = useMemo(() => {
@@ -80,7 +90,11 @@ const HabitsPage: React.FC = () => {
   };
 
   const handleToggleCheck = (habit: HabitWithMeta) => {
-    void toggleCheckIn(habit.id, selectedDate);
+    void toggleCheckIn(habit.id, selectedDate, {
+      checkCelebrations: true,
+    }).catch(() => {
+      setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+    });
   };
 
   return (
@@ -120,6 +134,11 @@ const HabitsPage: React.FC = () => {
               </IonToggle>
             </div>
 
+            <DailyMountainCard
+              summary={dailySummary}
+              holdSunRise={celebrationCount > 0}
+            />
+
             {visibleItems.length === 0 ? (
               <div className="sw-empty-state">
                 <p className="sw-empty-subtitle">
@@ -133,6 +152,7 @@ const HabitsPage: React.FC = () => {
                     key={habit.id}
                     habit={habit}
                     today={today}
+                    selectedDate={selectedDate}
                     showHeatmap={showCardHeatmap}
                     checked={isChecked}
                     isDimmed={isDimmed}
@@ -153,7 +173,12 @@ const HabitsPage: React.FC = () => {
           onClose={() => setOverviewHabitId(null)}
           onEdit={openEditForm}
           onToggleDate={(habitId, date) => {
-            void toggleCheckIn(habitId, date);
+            void toggleCheckIn(habitId, date).catch(() => {
+              setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+            });
+          }}
+          onEditDatesDone={(habitId) => {
+            void checkAndCelebrateHabit(habitId).catch(() => {});
           }}
           onSnooze={snoozeHabit}
           onEndSnooze={endSnooze}
@@ -168,6 +193,14 @@ const HabitsPage: React.FC = () => {
             setEditingHabit(null);
           }}
           onSave={handleSave}
+        />
+
+        <IonToast
+          isOpen={toastError !== null}
+          message={toastError ?? ''}
+          duration={2600}
+          color="danger"
+          onDidDismiss={() => setToastError(null)}
         />
       </IonContent>
     </IonPage>
