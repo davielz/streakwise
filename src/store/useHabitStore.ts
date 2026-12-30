@@ -2,7 +2,10 @@ import { create } from 'zustand';
 import { habitRepository } from '../db/habitRepository';
 import { syncHabitNotifications } from '../services/notifications';
 import { resolveSelectedDateAfterRollover } from '../services/schedule';
-import type { BackupDatabaseTables } from '../services/backup';
+import type {
+  BackupDatabaseTables,
+  BackupModuleName,
+} from '../services/backup';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 import {
   buildSilentCelebrationRows,
@@ -70,7 +73,10 @@ interface HabitStoreState {
   archiveHabit: (habitId: string) => Promise<void>;
   restoreHabit: (habitId: string) => Promise<void>;
   deleteHabit: (habitId: string) => Promise<void>;
-  replaceAllData: (data: BackupDatabaseTables) => Promise<void>;
+  replaceAllData: (
+    data: BackupDatabaseTables,
+    modules?: readonly BackupModuleName[],
+  ) => Promise<void>;
 }
 
 const initialToday = getTodayLocalDate();
@@ -425,9 +431,11 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     void get().syncNotifications(false);
   },
 
-  async replaceAllData(data) {
-    await habitRepository.replaceAllData(data);
-    await habitRepository.recordAllAchievedBadgesSilently(get().today);
+  async replaceAllData(data, modules = ['habits', 'settings']) {
+    await habitRepository.replaceAllData(data, modules);
+    if (modules.includes('habits')) {
+      await habitRepository.recordAllAchievedBadgesSilently(get().today);
+    }
     await get().loadHabits();
     void get().syncNotifications(false);
   },

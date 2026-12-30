@@ -1001,117 +1001,131 @@ export const habitRepository = {
   },
 
   /**
-   * Mengganti seluruh isi database dalam satu transaksi atomik (rollback bila gagal).
+   * Mengganti isi database untuk modul yang ada dalam satu transaksi atomik (rollback bila gagal).
+   * Jika `modules` tidak diisi, seluruh modul (`habits` dan `settings`) diganti.
    */
-  async replaceAllData(data: BackupDatabaseTables): Promise<void> {
+  async replaceAllData(
+    data: BackupDatabaseTables,
+    modules: readonly ('habits' | 'settings')[] = ['habits', 'settings'],
+  ): Promise<void> {
     const db = await getDatabase();
-    const normalized = fillV3DefaultsForTables(
-      {
-        habits: data.habits,
-        check_ins: data.check_ins,
-        goal_history: data.goal_history,
-        habit_times: data.habit_times,
-      },
-      generateId,
-    );
+    const includeHabits = modules.includes('habits');
+    const includeSettings = modules.includes('settings');
+    const statements: capSQLiteSet[] = [];
 
-    const statements: capSQLiteSet[] = [
-      { statement: 'DELETE FROM badge_celebrations', values: [] },
-      { statement: 'DELETE FROM check_ins', values: [] },
-      { statement: 'DELETE FROM pauses', values: [] },
-      { statement: 'DELETE FROM frequency_history', values: [] },
-      { statement: 'DELETE FROM goal_history', values: [] },
-      { statement: 'DELETE FROM habit_times', values: [] },
-      { statement: 'DELETE FROM habits', values: [] },
-      { statement: 'DELETE FROM settings', values: [] },
-    ];
+    if (includeHabits) {
+      const normalized = fillV3DefaultsForTables(
+        {
+          habits: data.habits,
+          check_ins: data.check_ins,
+          goal_history: data.goal_history,
+          habit_times: data.habit_times,
+        },
+        generateId,
+      );
 
-    for (const h of normalized.habits) {
-      statements.push({
-        statement: `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, check_mode, reminder_enabled, reminder_offset_min, created_at, archived_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        values: [
-          h.id,
-          h.name,
-          h.icon,
-          h.color,
-          h.description,
-          h.start_date,
-          h.reminder_time,
-          h.check_mode,
-          h.reminder_enabled,
-          h.reminder_offset_min,
-          h.created_at,
-          h.archived_at,
-        ],
-      });
+      statements.push(
+        { statement: 'DELETE FROM badge_celebrations', values: [] },
+        { statement: 'DELETE FROM check_ins', values: [] },
+        { statement: 'DELETE FROM pauses', values: [] },
+        { statement: 'DELETE FROM frequency_history', values: [] },
+        { statement: 'DELETE FROM goal_history', values: [] },
+        { statement: 'DELETE FROM habit_times', values: [] },
+        { statement: 'DELETE FROM habits', values: [] },
+      );
+
+      for (const h of normalized.habits) {
+        statements.push({
+          statement: `INSERT INTO habits (id, name, icon, color, description, start_date, reminder_time, check_mode, reminder_enabled, reminder_offset_min, created_at, archived_at)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          values: [
+            h.id,
+            h.name,
+            h.icon,
+            h.color,
+            h.description,
+            h.start_date,
+            h.reminder_time,
+            h.check_mode,
+            h.reminder_enabled,
+            h.reminder_offset_min,
+            h.created_at,
+            h.archived_at,
+          ],
+        });
+      }
+
+      for (const c of normalized.check_ins) {
+        statements.push({
+          statement: `INSERT INTO check_ins (id, habit_id, date, value) VALUES (?, ?, ?, ?)`,
+          values: [c.id, c.habit_id, c.date, c.value],
+        });
+      }
+
+      for (const g of normalized.goal_history) {
+        statements.push({
+          statement: `INSERT INTO goal_history (id, habit_id, effective_from, habit_type, target, unit)
+                      VALUES (?, ?, ?, ?, ?, ?)`,
+          values: [
+            g.id,
+            g.habit_id,
+            g.effective_from,
+            g.habit_type,
+            g.target,
+            g.unit,
+          ],
+        });
+      }
+
+      for (const t of normalized.habit_times) {
+        statements.push({
+          statement: `INSERT INTO habit_times (id, habit_id, time) VALUES (?, ?, ?)`,
+          values: [t.id, t.habit_id, t.time],
+        });
+      }
+
+      for (const p of data.pauses) {
+        statements.push({
+          statement: `INSERT INTO pauses (id, habit_id, type, start_date, end_date) VALUES (?, ?, ?, ?, ?)`,
+          values: [p.id, p.habit_id, p.type, p.start_date, p.end_date],
+        });
+      }
+
+      for (const f of data.frequency_history) {
+        statements.push({
+          statement: `INSERT INTO frequency_history (id, habit_id, effective_from, frequency_type, days_of_week, times_per_week)
+                      VALUES (?, ?, ?, ?, ?, ?)`,
+          values: [
+            f.id,
+            f.habit_id,
+            f.effective_from,
+            f.frequency_type,
+            f.days_of_week,
+            f.times_per_week,
+          ],
+        });
+      }
+
+      for (const bc of data.badge_celebrations ?? []) {
+        statements.push({
+          statement: `INSERT OR IGNORE INTO badge_celebrations (habit_id, badge_key, celebrated_at)
+                      VALUES (?, ?, ?)`,
+          values: [bc.habit_id, bc.badge_key, bc.celebrated_at],
+        });
+      }
     }
 
-    for (const c of normalized.check_ins) {
-      statements.push({
-        statement: `INSERT INTO check_ins (id, habit_id, date, value) VALUES (?, ?, ?, ?)`,
-        values: [c.id, c.habit_id, c.date, c.value],
-      });
+    if (includeSettings) {
+      statements.push({ statement: 'DELETE FROM settings', values: [] });
+      for (const s of data.settings) {
+        statements.push({
+          statement: `INSERT INTO settings (key, value) VALUES (?, ?)`,
+          values: [s.key, s.value],
+        });
+      }
     }
 
-    for (const g of normalized.goal_history) {
-      statements.push({
-        statement: `INSERT INTO goal_history (id, habit_id, effective_from, habit_type, target, unit)
-                    VALUES (?, ?, ?, ?, ?, ?)`,
-        values: [
-          g.id,
-          g.habit_id,
-          g.effective_from,
-          g.habit_type,
-          g.target,
-          g.unit,
-        ],
-      });
-    }
-
-    for (const t of normalized.habit_times) {
-      statements.push({
-        statement: `INSERT INTO habit_times (id, habit_id, time) VALUES (?, ?, ?)`,
-        values: [t.id, t.habit_id, t.time],
-      });
-    }
-
-    for (const p of data.pauses) {
-      statements.push({
-        statement: `INSERT INTO pauses (id, habit_id, type, start_date, end_date) VALUES (?, ?, ?, ?, ?)`,
-        values: [p.id, p.habit_id, p.type, p.start_date, p.end_date],
-      });
-    }
-
-    for (const f of data.frequency_history) {
-      statements.push({
-        statement: `INSERT INTO frequency_history (id, habit_id, effective_from, frequency_type, days_of_week, times_per_week)
-                    VALUES (?, ?, ?, ?, ?, ?)`,
-        values: [
-          f.id,
-          f.habit_id,
-          f.effective_from,
-          f.frequency_type,
-          f.days_of_week,
-          f.times_per_week,
-        ],
-      });
-    }
-
-    for (const s of data.settings) {
-      statements.push({
-        statement: `INSERT INTO settings (key, value) VALUES (?, ?)`,
-        values: [s.key, s.value],
-      });
-    }
-
-    for (const bc of data.badge_celebrations ?? []) {
-      statements.push({
-        statement: `INSERT OR IGNORE INTO badge_celebrations (habit_id, badge_key, celebrated_at)
-                    VALUES (?, ?, ?)`,
-        values: [bc.habit_id, bc.badge_key, bc.celebrated_at],
-      });
-    }
+    if (statements.length === 0) return;
 
     await db.executeSet(statements, true);
     await persistWebStore();
