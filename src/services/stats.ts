@@ -1,14 +1,18 @@
 import { addDays } from 'date-fns';
 import type {
   FrequencyHistoryEntry,
+  GoalHistoryEntry,
   Pause,
 } from '../types/habit';
 import { formatLocalDate, getWeekdayNumber, parseLocalDate } from '../utils/date';
+import { datesToCheckInValues, getCompletedDates } from './goals';
 import { getEffectiveFrequencyOnDate } from './schedule';
 
 export interface HabitStatsInput {
   startDate: string;
   checkIns: readonly string[];
+  checkInValues?: Readonly<Record<string, number>>;
+  goalHistory?: readonly GoalHistoryEntry[];
   frequencyHistory: readonly FrequencyHistoryEntry[];
   pauses: readonly Pause[];
   today: string;
@@ -65,8 +69,12 @@ function getActiveEntryOnDate(
  * sesuai aturan PRD bagian 7. Fungsi murni tanpa efek samping.
  */
 export function calculateHabitStats(input: HabitStatsInput): HabitStats {
-  const checkInSet = new Set(input.checkIns);
-  const totalRepetitions = checkInSet.size;
+  const effectiveValues =
+    input.checkInValues ?? datesToCheckInValues(input.checkIns);
+  const completedSet = new Set(
+    getCompletedDates(input.goalHistory, effectiveValues),
+  );
+  const totalRepetitions = completedSet.size;
 
   if (input.today < input.startDate) {
     return {
@@ -99,7 +107,7 @@ export function calculateHabitStats(input: HabitStatsInput): HabitStats {
           freq.daysOfWeek.includes(getWeekdayNumber(cursorStr));
 
         if (isScheduled) {
-          if (checkInSet.has(cursorStr)) {
+          if (completedSet.has(cursorStr)) {
             runningStreak += 1;
             if (runningStreak > bestStreak) bestStreak = runningStreak;
             completedScheduled += 1;
@@ -147,7 +155,7 @@ export function calculateHabitStats(input: HabitStatsInput): HabitStats {
       }
       if (!isPausedOnDate(input.pauses, scanStr)) {
         activeDaysInSeg += 1;
-        if (scanStr <= input.today && checkInSet.has(scanStr)) {
+        if (scanStr <= input.today && completedSet.has(scanStr)) {
           validChecksSoFar += 1;
         }
       }

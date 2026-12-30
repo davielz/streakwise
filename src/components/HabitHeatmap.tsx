@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { GoalHistoryEntry } from '../types/habit';
 import {
   buildHeatmapGrid,
   getCardHeatmapWindow,
@@ -12,6 +13,8 @@ interface HabitHeatmapProps {
   startDate: string;
   today: string;
   checkIns: readonly string[];
+  checkInValues?: Readonly<Record<string, number>>;
+  goalHistory?: readonly GoalHistoryEntry[];
   colorCssVar: string;
   scrollTrigger?: number;
   pulseDate?: string | null;
@@ -36,6 +39,8 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
   startDate,
   today,
   checkIns,
+  checkInValues,
+  goalHistory,
   colorCssVar,
   scrollTrigger = 0,
   pulseDate = null,
@@ -58,8 +63,10 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
       habitStartDate: startDate,
       today,
       checkIns,
+      checkInValues,
+      goalHistory,
     });
-  }, [variant, startDate, today, checkIns]);
+  }, [variant, startDate, today, checkIns, checkInValues, goalHistory]);
 
   const monthLabelByCol = useMemo(() => {
     const map = new Map<number, string>();

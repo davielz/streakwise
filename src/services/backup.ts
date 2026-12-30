@@ -2,12 +2,19 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { CURRENT_SCHEMA_VERSION } from '../db/schema';
-import type { FrequencyType, HabitColorKey, PauseType } from '../types/habit';
+import type {
+  CheckMode,
+  FrequencyType,
+  HabitColorKey,
+  HabitType,
+  PauseType,
+} from '../types/habit';
 import {
   getLocalDateTimeString,
   getTodayLocalDate,
   isValidDateString,
 } from '../utils/date';
+import { roundToTwoDecimals } from './goals';
 
 const VALID_COLORS = new Set<HabitColorKey>([
   'red',
@@ -36,6 +43,9 @@ export interface HabitBackupRow {
   description: string | null;
   start_date: string;
   reminder_time: string | null;
+  check_mode?: CheckMode;
+  reminder_enabled?: number;
+  reminder_offset_min?: number;
   created_at: string;
   archived_at: string | null;
 }
@@ -44,6 +54,22 @@ export interface CheckInBackupRow {
   id: string;
   habit_id: string;
   date: string;
+  value?: number;
+}
+
+export interface HabitTimeBackupRow {
+  id: string;
+  habit_id: string;
+  time: string;
+}
+
+export interface GoalHistoryBackupRow {
+  id: string;
+  habit_id: string;
+  effective_from: string;
+  habit_type: HabitType;
+  target: number;
+  unit: string | null;
 }
 
 export interface PauseBackupRow {
@@ -81,6 +107,8 @@ export interface BackupDatabaseTables {
   frequency_history: FrequencyHistoryBackupRow[];
   settings: SettingBackupRow[];
   badge_celebrations?: BadgeCelebrationBackupRow[];
+  habit_times?: HabitTimeBackupRow[];
+  goal_history?: GoalHistoryBackupRow[];
 }
 
 export interface StreakwiseBackupPayload {
@@ -246,10 +274,15 @@ export function validateBackupPayload(rawJson: string): BackupValidationResult {
     const pairKey = `${row.habit_id}:${row.date}`;
     if (checkInKeys.has(pairKey)) continue;
     checkInKeys.add(pairKey);
+    const val =
+      typeof row.value === 'number' && Number.isFinite(row.value) && row.value > 0
+        ? roundToTwoDecimals(row.value)
+        : 1;
     validCheckIns.push({
       id: row.id,
       habit_id: row.habit_id,
       date: row.date,
+      value: val,
     });
   }
 

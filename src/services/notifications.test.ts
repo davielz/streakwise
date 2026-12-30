@@ -18,8 +18,25 @@ function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
     description: null,
     startDate,
     reminderTime: '08:30',
+    checkMode: 'add_one',
+    reminderEnabled: true,
+    reminderOffsetMin: 0,
     createdAt: `${startDate}T08:00:00`,
     archivedAt: null,
+    currentGoal: { habitType: 'yes_no', target: 1, unit: null },
+    goalHistory: [
+      {
+        id: 'g1',
+        habitId: overrides.id ?? 'h1',
+        effectiveFrom: startDate,
+        habitType: 'yes_no',
+        target: 1,
+        unit: null,
+      },
+    ],
+    habitTimes: [
+      { id: 't1', habitId: overrides.id ?? 'h1', time: '08:30' },
+    ],
     currentFrequency: {
       frequencyType: 'daily',
       daysOfWeek: [],
@@ -27,6 +44,7 @@ function makeHabit(overrides: Partial<HabitWithMeta> = {}): HabitWithMeta {
     },
     frequencyHistory: [],
     checkIns: [],
+    checkInValues: {},
     pauses: [],
     totalRepetitions: 0,
     ...overrides,

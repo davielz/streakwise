@@ -105,5 +105,15 @@ export const WEEKDAYS: readonly WeekdayOption[] = [
   { value: 7, shortLabel: 'Min', fullLabel: 'Minggu' },
 ];
 
+export const PRESET_UNITS = [
+  'kali',
+  'menit',
+  'halaman',
+  'gelas',
+  'km',
+] as const;
+
+export const CUSTOM_UNIT_OPTION = '__custom__';
+
 export const DEFAULT_HABIT_ICON = 'water';
 export const DEFAULT_HABIT_COLOR: HabitColorKey = 'orange';

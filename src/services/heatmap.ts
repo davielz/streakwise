@@ -5,7 +5,9 @@ import {
   startOfWeek,
   subMonths,
 } from 'date-fns';
+import type { GoalHistoryEntry } from '../types/habit';
 import { formatLocalDate, parseLocalDate } from '../utils/date';
+import { datesToCheckInValues, isHabitCompletedOnDate } from './goals';
 
 const MONTH_SHORT_ID = [
   'Jan',
@@ -126,8 +128,11 @@ export function buildHeatmapGrid(params: {
   habitStartDate: string;
   today: string;
   checkIns: readonly string[];
+  checkInValues?: Readonly<Record<string, number>>;
+  goalHistory?: readonly GoalHistoryEntry[];
 }): HeatmapGrid {
-  const checkInSet = new Set(params.checkIns);
+  const effectiveValues =
+    params.checkInValues ?? datesToCheckInValues(params.checkIns);
   const gridStart = startOfWeek(parseLocalDate(params.rangeStart), {
     weekStartsOn: 1,
   });
@@ -161,7 +166,9 @@ export function buildHeatmapGrid(params: {
         state = 'future';
       } else if (dateStr < params.habitStartDate) {
         state = 'pre-start';
-      } else if (checkInSet.has(dateStr)) {
+      } else if (
+        isHabitCompletedOnDate(params.goalHistory, effectiveValues, dateStr)
+      ) {
         state = 'checked';
       } else {
         state = 'empty';

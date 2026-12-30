@@ -39,6 +39,8 @@ export function getAchievedBadgesForHabit(
   const stats = calculateHabitStats({
     startDate: habit.startDate,
     checkIns: habit.checkIns,
+    checkInValues: habit.checkInValues,
+    goalHistory: habit.goalHistory,
     frequencyHistory: habit.frequencyHistory,
     pauses: habit.pauses,
     today,

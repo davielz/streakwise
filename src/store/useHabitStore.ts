@@ -9,6 +9,7 @@ import {
   findNewCelebrations,
   type CelebrationItem,
 } from '../services/celebrations';
+import { getCompletedDates } from '../services/goals';
 import { getLast7Days, getLocalDateTimeString, getTodayLocalDate } from '../utils/date';
 
 const SHOW_CARD_HEATMAP_KEY = 'show_card_heatmap';
@@ -214,15 +215,21 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     set((state) => ({
       habits: state.habits.map((h) => {
         if (h.id !== habitId) return h;
-        const alreadyChecked = h.checkIns.includes(date);
-        optimisticChecked = !alreadyChecked;
-        const nextCheckIns = alreadyChecked
-          ? h.checkIns.filter((d) => d !== date)
-          : [...h.checkIns, date].sort();
+        const nextValues = { ...h.checkInValues };
+        const alreadyHasValue = (nextValues[date] ?? 0) > 0;
+        if (alreadyHasValue) {
+          delete nextValues[date];
+          optimisticChecked = false;
+        } else {
+          nextValues[date] = 1;
+          optimisticChecked = true;
+        }
+        const nextCompleted = getCompletedDates(h.goalHistory, nextValues);
         return {
           ...h,
-          checkIns: nextCheckIns,
-          totalRepetitions: nextCheckIns.length,
+          checkInValues: nextValues,
+          checkIns: nextCompleted,
+          totalRepetitions: nextCompleted.length,
         };
       }),
     }));

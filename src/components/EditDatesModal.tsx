@@ -23,12 +23,17 @@ interface IonBackButtonEvent extends Event {
   };
 }
 
+import type { GoalHistoryEntry } from '../types/habit';
+import { datesToCheckInValues, isHabitCompletedOnDate } from '../services/goals';
+
 interface EditDatesModalProps {
   isOpen: boolean;
   habitName: string;
   startDate: string;
   today: string;
   checkIns: readonly string[];
+  checkInValues?: Readonly<Record<string, number>>;
+  goalHistory?: readonly GoalHistoryEntry[];
   colorCssVar: string;
   onToggleDate: (date: string) => void;
   onClose: () => void;
@@ -57,6 +62,8 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
   startDate,
   today,
   checkIns,
+  checkInValues,
+  goalHistory,
   colorCssVar,
   onToggleDate,
   onClose,
@@ -83,7 +90,10 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
     return () => document.removeEventListener('ionBackButton', handleBack);
   }, [isOpen, onClose]);
 
-  const checkInSet = useMemo(() => new Set(checkIns), [checkIns]);
+  const effectiveValues = useMemo(
+    () => checkInValues ?? datesToCheckInValues(checkIns),
+    [checkInValues, checkIns],
+  );
   const minMonth = useMemo(() => startOfMonth(parseLocalDate(startDate)), [startDate]);
   const maxMonth = useMemo(() => startOfMonth(parseLocalDate(today)), [today]);
 
@@ -164,7 +174,11 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
               if (!cell) {
                 return <span key={`blank-${idx}`} className="sw-month-blank" />;
               }
-              const isChecked = checkInSet.has(cell.date);
+              const isChecked = isHabitCompletedOnDate(
+                goalHistory,
+                effectiveValues,
+                cell.date,
+              );
               const isToday = cell.date === today;
               return (
                 <button

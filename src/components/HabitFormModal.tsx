@@ -16,20 +16,30 @@ import {
   removeOutline,
 } from 'ionicons/icons';
 import {
+  CUSTOM_UNIT_OPTION,
   HABIT_COLORS,
   HABIT_ICONS,
+  PRESET_UNITS,
   WEEKDAYS,
 } from '../constants/habitOptions';
+import {
+  classifyGoalChange,
+  formatGoalValue,
+  resolveCheckInValueAfterGoalChange,
+} from '../services/goals';
 import {
   createEmptyHabitForm,
   habitToFormInput,
   isHabitFormDirty,
   isHabitFormValid,
+  toGoalConfig,
   validateHabitForm,
 } from '../services/habitForm';
 import type {
+  CheckMode,
   FrequencyType,
   HabitFormInput,
+  HabitType,
   HabitWithMeta,
   WeekdayNumber,
 } from '../types/habit';
@@ -47,6 +57,7 @@ interface IonBackButtonEvent extends Event {
 interface HabitFormModalProps {
   isOpen: boolean;
   editingHabit: HabitWithMeta | null;
+  availableUnits?: readonly string[];
   onClose: () => void;
   onSave: (input: HabitFormInput, editingId: string | null) => Promise<void>;
 }
@@ -56,6 +67,7 @@ const MODAL_BACK_PRIORITY = 105;
 const HabitFormModal: React.FC<HabitFormModalProps> = ({
   isOpen,
   editingHabit,
+  availableUnits = PRESET_UNITS,
   onClose,
   onSave,
 }) => {
@@ -68,17 +80,22 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
   );
   const [touched, setTouched] = useState<{
     name?: boolean;
+    target?: boolean;
+    unit?: boolean;
     startDate?: boolean;
     frequency?: boolean;
   }>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showDiscardAlert, setShowDiscardAlert] = useState(false);
+  const [goalChangeAlertMsg, setGoalChangeAlertMsg] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!isOpen) return;
     const base = editingHabit
-      ? habitToFormInput(editingHabit)
+      ? habitToFormInput(editingHabit, availableUnits)
       : createEmptyHabitForm(today);
     setInitialForm(base);
     setForm(base);
@@ -86,7 +103,8 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     setSaveError(null);
     setIsSaving(false);
     setShowDiscardAlert(false);
-  }, [isOpen, editingHabit, today]);
+    setGoalChangeAlertMsg(null);
+  }, [isOpen, editingHabit, today, availableUnits]);
 
   const errors = useMemo(() => validateHabitForm(form, today), [form, today]);
   const isValid = useMemo(() => isHabitFormValid(form, today), [form, today]);
@@ -109,6 +127,10 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     const handleBack = (ev: Event) => {
       const event = ev as IonBackButtonEvent;
       event.detail.register(MODAL_BACK_PRIORITY, () => {
+        if (goalChangeAlertMsg !== null) {
+          setGoalChangeAlertMsg(null);
+          return;
+        }
         if (showDiscardAlert) {
           setShowDiscardAlert(false);
           return;
@@ -118,7 +140,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     };
     document.addEventListener('ionBackButton', handleBack);
     return () => document.removeEventListener('ionBackButton', handleBack);
-  }, [isOpen, showDiscardAlert, requestClose]);
+  }, [isOpen, showDiscardAlert, goalChangeAlertMsg, requestClose]);
 
   const handleToggleDay = (day: WeekdayNumber) => {
     setTouched((prev) => ({ ...prev, frequency: true }));
@@ -131,11 +153,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     });
   };
 
-  const handleSubmit = async (event?: React.FormEvent) => {
-    if (event) event.preventDefault();
-    setTouched({ name: true, startDate: true, frequency: true });
-    if (!isValid || isSaving) return;
-
+  const performSave = async () => {
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -148,6 +166,43 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleSubmit = async (event?: React.FormEvent) => {
+    if (event) event.preventDefault();
+    setTouched({
+      name: true,
+      target: true,
+      unit: true,
+      startDate: true,
+      frequency: true,
+    });
+    if (!isValid || isSaving) return;
+
+    if (editingHabit) {
+      const nextGoal = toGoalConfig(form);
+      const changeKind = classifyGoalChange(editingHabit.currentGoal, nextGoal);
+      if (changeKind !== 'none') {
+        const currentTodayValue = editingHabit.checkInValues[today] ?? 0;
+        const resolution = resolveCheckInValueAfterGoalChange({
+          prevGoal: editingHabit.currentGoal,
+          nextGoal,
+          currentValue: currentTodayValue,
+        });
+        let msg =
+          'Aturan baru berlaku mulai hari ini dan riwayat lama tidak berubah.';
+        if (resolution.willLoseTodayValue) {
+          const unitLabel = editingHabit.currentGoal.unit
+            ? ` ${editingHabit.currentGoal.unit}`
+            : '';
+          msg += ` Nilai hari ini (${formatGoalValue(currentTodayValue)}${unitLabel}) akan dihapus.`;
+        }
+        setGoalChangeAlertMsg(msg);
+        return;
+      }
+    }
+
+    await performSave();
   };
 
   return (
@@ -278,7 +333,194 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             </div>
           </fieldset>
 
-          {/* 4. Frekuensi */}
+          {/* 4. Tipe (PRD 6.1 & 6.2) */}
+          <fieldset className="sw-fieldset">
+            <legend className="sw-label">
+              Tipe <span className="sw-required" aria-hidden="true">*</span>
+            </legend>
+            <div className="sw-freq-options">
+              {(
+                [
+                  { value: 'yes_no', label: 'Ya/Tidak' },
+                  { value: 'count', label: 'Hitungan' },
+                ] as { value: HabitType; label: string }[]
+              ).map((opt) => {
+                const selected = form.habitType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`sw-chip${selected ? ' is-selected' : ''}`}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      setForm((prev) => ({ ...prev, habitType: opt.value }))
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {form.habitType === 'count' && (
+              <div className="sw-form-subpanel">
+                <div className="sw-field">
+                  <label htmlFor="habit-target" className="sw-label">
+                    Target harian{' '}
+                    <span className="sw-required" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="habit-target"
+                    name="targetInput"
+                    type="text"
+                    inputMode="decimal"
+                    className={`sw-input${touched.target && errors.target ? ' is-invalid' : ''}`}
+                    placeholder="Contoh: 8 atau 2,5"
+                    value={form.targetInput}
+                    aria-invalid={touched.target && Boolean(errors.target)}
+                    aria-describedby={
+                      touched.target && errors.target
+                        ? 'habit-target-error'
+                        : undefined
+                    }
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        targetInput: e.target.value,
+                      }))
+                    }
+                    onBlur={() =>
+                      setTouched((prev) => ({ ...prev, target: true }))
+                    }
+                  />
+                  {touched.target && errors.target && (
+                    <span
+                      id="habit-target-error"
+                      className="sw-field-error"
+                      role="alert"
+                    >
+                      {errors.target}
+                    </span>
+                  )}
+                </div>
+
+                <fieldset className="sw-fieldset">
+                  <legend className="sw-label">
+                    Satuan{' '}
+                    <span className="sw-required" aria-hidden="true">*</span>
+                  </legend>
+                  <div className="sw-freq-options">
+                    {availableUnits.map((unit) => {
+                      const selected = form.unitOption === unit;
+                      return (
+                        <button
+                          key={unit}
+                          type="button"
+                          className={`sw-chip${selected ? ' is-selected' : ''}`}
+                          aria-pressed={selected}
+                          onClick={() => {
+                            setTouched((prev) => ({ ...prev, unit: true }));
+                            setForm((prev) => ({ ...prev, unitOption: unit }));
+                          }}
+                        >
+                          {unit}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      className={`sw-chip${form.unitOption === CUSTOM_UNIT_OPTION ? ' is-selected' : ''}`}
+                      aria-pressed={form.unitOption === CUSTOM_UNIT_OPTION}
+                      onClick={() => {
+                        setTouched((prev) => ({ ...prev, unit: true }));
+                        setForm((prev) => ({
+                          ...prev,
+                          unitOption: CUSTOM_UNIT_OPTION,
+                        }));
+                      }}
+                    >
+                      Satuan lain…
+                    </button>
+                  </div>
+
+                  {form.unitOption === CUSTOM_UNIT_OPTION && (
+                    <input
+                      id="habit-custom-unit"
+                      name="customUnit"
+                      type="text"
+                      maxLength={12}
+                      className={`sw-input${touched.unit && errors.unit ? ' is-invalid' : ''}`}
+                      placeholder="1–12 karakter (mis. push-up)"
+                      value={form.customUnit}
+                      aria-label="Satuan custom"
+                      aria-invalid={touched.unit && Boolean(errors.unit)}
+                      aria-describedby={
+                        touched.unit && errors.unit
+                          ? 'habit-unit-error'
+                          : undefined
+                      }
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          customUnit: e.target.value,
+                        }))
+                      }
+                      onBlur={() =>
+                        setTouched((prev) => ({ ...prev, unit: true }))
+                      }
+                    />
+                  )}
+
+                  {touched.unit && errors.unit && (
+                    <span
+                      id="habit-unit-error"
+                      className="sw-field-error"
+                      role="alert"
+                    >
+                      {errors.unit}
+                    </span>
+                  )}
+                </fieldset>
+
+                <fieldset className="sw-fieldset">
+                  <legend className="sw-label">Cara check</legend>
+                  <div className="sw-freq-options">
+                    {(
+                      [
+                        { value: 'add_one', label: 'Tambah 1' },
+                        { value: 'total', label: 'Input total' },
+                      ] as { value: CheckMode; label: string }[]
+                    ).map((opt) => {
+                      const selected = form.checkMode === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`sw-chip${selected ? ' is-selected' : ''}`}
+                          aria-pressed={selected}
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              checkMode: opt.value,
+                            }))
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="sw-caption">
+                    {form.checkMode === 'total'
+                      ? 'Ketuk tombol check untuk mengisi total harian sekaligus.'
+                      : 'Setiap ketukan menambah 1 menuju target harian.'}
+                  </span>
+                </fieldset>
+              </div>
+            )}
+          </fieldset>
+
+          {/* 5. Frekuensi */}
           <fieldset className="sw-fieldset">
             <legend className="sw-label">
               Frekuensi <span className="sw-required" aria-hidden="true">*</span>
@@ -453,6 +695,27 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           </div>
         </form>
       </IonContent>
+
+      <IonAlert
+        isOpen={goalChangeAlertMsg !== null}
+        header="Ubah aturan target?"
+        message={goalChangeAlertMsg ?? ''}
+        buttons={[
+          {
+            text: 'Batal',
+            role: 'cancel',
+            handler: () => setGoalChangeAlertMsg(null),
+          },
+          {
+            text: 'Simpan',
+            handler: () => {
+              setGoalChangeAlertMsg(null);
+              void performSave();
+            },
+          },
+        ]}
+        onDidDismiss={() => setGoalChangeAlertMsg(null)}
+      />
 
       <IonAlert
         isOpen={showDiscardAlert}

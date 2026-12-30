@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   createEmptyHabitForm,
   formatFrequencySummary,
+  getAvailableUnitOptions,
   isHabitFormDirty,
   isHabitFormValid,
   parseDaysOfWeek,
+  parseTargetInput,
   resolveFrequencyUpdateAction,
   serializeDaysOfWeek,
+  toGoalConfig,
   validateHabitForm,
 } from './habitForm';
+import { CUSTOM_UNIT_OPTION } from '../constants/habitOptions';
 import type { FrequencyHistoryEntry } from '../types/habit';
 
 describe('habitForm (pure logic)', () => {
@@ -140,5 +144,84 @@ describe('habitForm (pure logic)', () => {
         today,
       ),
     ).toEqual({ type: 'update', entryId: 'f2', effectiveFrom: today });
+  });
+
+  it('validates count habit target and custom unit rules (PRD 6.2)', () => {
+    expect(parseTargetInput('8')).toBe(8);
+    expect(parseTargetInput('2,5')).toBe(2.5);
+    expect(parseTargetInput('1.25')).toBe(1.25);
+    expect(parseTargetInput('0')).toBeNull();
+    expect(parseTargetInput('-3')).toBeNull();
+    expect(parseTargetInput('1.234')).toBeNull();
+    expect(parseTargetInput('abc')).toBeNull();
+
+    const base = {
+      ...createEmptyHabitForm(today),
+      name: 'Minum air',
+      habitType: 'count' as const,
+      targetInput: '8',
+      unitOption: 'gelas',
+    };
+    expect(isHabitFormValid(base, today)).toBe(true);
+    expect(toGoalConfig(base)).toEqual({
+      habitType: 'count',
+      target: 8,
+      unit: 'gelas',
+    });
+
+    const badTarget = { ...base, targetInput: '0' };
+    expect(validateHabitForm(badTarget, today).target).toBeTruthy();
+
+    const emptyCustom = {
+      ...base,
+      unitOption: CUSTOM_UNIT_OPTION,
+      customUnit: '   ',
+    };
+    expect(validateHabitForm(emptyCustom, today).unit).toBeTruthy();
+
+    const tooLongCustom = {
+      ...base,
+      unitOption: CUSTOM_UNIT_OPTION,
+      customUnit: '1234567890123',
+    };
+    expect(validateHabitForm(tooLongCustom, today).unit).toBeTruthy();
+
+    const validCustom = {
+      ...base,
+      unitOption: CUSTOM_UNIT_OPTION,
+      customUnit: 'push-up',
+      targetInput: '2,5',
+    };
+    expect(isHabitFormValid(validCustom, today)).toBe(true);
+    expect(toGoalConfig(validCustom)).toEqual({
+      habitType: 'count',
+      target: 2.5,
+      unit: 'push-up',
+    });
+  });
+
+  it('detects dirty count fields and merges previously used custom units', () => {
+    const initial = createEmptyHabitForm(today);
+    expect(isHabitFormDirty(initial, { ...initial, habitType: 'count' })).toBe(true);
+    expect(isHabitFormDirty(initial, { ...initial, checkMode: 'total' })).toBe(true);
+
+    const units = getAvailableUnitOptions([
+      {
+        currentGoal: { habitType: 'count', target: 10, unit: 'push-up' },
+        goalHistory: [
+          {
+            id: 'g1',
+            habitId: 'h1',
+            effectiveFrom: today,
+            habitType: 'count',
+            target: 5,
+            unit: 'set',
+          },
+        ],
+      },
+    ]);
+    expect(units).toContain('gelas');
+    expect(units).toContain('push-up');
+    expect(units).toContain('set');
   });
 });

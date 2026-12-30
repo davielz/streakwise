@@ -1,23 +1,86 @@
 import {
+  CUSTOM_UNIT_OPTION,
   DEFAULT_HABIT_COLOR,
   DEFAULT_HABIT_ICON,
   HABIT_COLOR_MAP,
+  PRESET_UNITS,
   WEEKDAYS,
 } from '../constants/habitOptions';
 import type {
   FrequencyConfig,
   FrequencyHistoryEntry,
+  GoalConfig,
   HabitFormInput,
   HabitWithMeta,
   WeekdayNumber,
 } from '../types/habit';
 import { isFutureDateString, isValidDateString } from '../utils/date';
+import { formatGoalValue, normalizeUnit, roundToTwoDecimals } from './goals';
+
+const TARGET_DECIMAL_REGEX = /^\d+([.,]\d{1,2})?$/;
+
+export function parseTargetInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed || !TARGET_DECIMAL_REGEX.test(trimmed)) return null;
+  const num = Number(trimmed.replace(',', '.'));
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return roundToTwoDecimals(num);
+}
+
+export function getAvailableUnitOptions(
+  habits: readonly Pick<HabitWithMeta, 'currentGoal' | 'goalHistory'>[],
+): string[] {
+  const presets = new Set<string>(PRESET_UNITS);
+  const extras: string[] = [];
+  const seen = new Set<string>();
+
+  for (const habit of habits) {
+    const candidates = [
+      habit.currentGoal.unit,
+      ...habit.goalHistory.map((g) => g.unit),
+    ];
+    for (const raw of candidates) {
+      const unit = normalizeUnit(raw);
+      if (!unit || presets.has(unit) || seen.has(unit)) continue;
+      seen.add(unit);
+      extras.push(unit);
+    }
+  }
+
+  extras.sort((a, b) => a.localeCompare(b, 'id'));
+  return [...PRESET_UNITS, ...extras];
+}
+
+export function resolveFormUnit(input: HabitFormInput): string | null {
+  if (input.habitType === 'yes_no') return null;
+  if (input.unitOption === CUSTOM_UNIT_OPTION) {
+    return normalizeUnit(input.customUnit);
+  }
+  return normalizeUnit(input.unitOption);
+}
+
+export function toGoalConfig(input: HabitFormInput): GoalConfig {
+  if (input.habitType === 'yes_no') {
+    return { habitType: 'yes_no', target: 1, unit: null };
+  }
+  const target = parseTargetInput(input.targetInput) ?? 0;
+  return {
+    habitType: 'count',
+    target,
+    unit: resolveFormUnit(input),
+  };
+}
 
 export function createEmptyHabitForm(today: string): HabitFormInput {
   return {
     name: '',
     icon: DEFAULT_HABIT_ICON,
     color: DEFAULT_HABIT_COLOR,
+    habitType: 'yes_no',
+    targetInput: '1',
+    unitOption: 'kali',
+    customUnit: '',
+    checkMode: 'add_one',
     frequencyType: 'daily',
     daysOfWeek: [1, 2, 3, 4, 5],
     timesPerWeek: 3,
@@ -27,11 +90,34 @@ export function createEmptyHabitForm(today: string): HabitFormInput {
   };
 }
 
-export function habitToFormInput(habit: HabitWithMeta): HabitFormInput {
+export function habitToFormInput(
+  habit: HabitWithMeta,
+  availableUnits: readonly string[] = PRESET_UNITS,
+): HabitFormInput {
+  const goal = habit.currentGoal;
+  const normalizedUnit = normalizeUnit(goal.unit);
+  const isKnownUnit =
+    normalizedUnit !== null && availableUnits.includes(normalizedUnit);
+
   return {
     name: habit.name,
     icon: habit.icon,
     color: habit.color,
+    habitType: goal.habitType,
+    targetInput: goal.habitType === 'count' ? formatGoalValue(goal.target) : '1',
+    unitOption:
+      goal.habitType === 'count'
+        ? normalizedUnit
+          ? isKnownUnit
+            ? normalizedUnit
+            : CUSTOM_UNIT_OPTION
+          : 'kali'
+        : 'kali',
+    customUnit:
+      goal.habitType === 'count' && normalizedUnit && !isKnownUnit
+        ? normalizedUnit
+        : '',
+    checkMode: habit.checkMode,
     frequencyType: habit.currentFrequency.frequencyType,
     daysOfWeek: [...habit.currentFrequency.daysOfWeek].sort((a, b) => a - b),
     timesPerWeek:
@@ -78,6 +164,8 @@ export interface HabitFormErrors {
   name?: string;
   icon?: string;
   color?: string;
+  target?: string;
+  unit?: string;
   frequency?: string;
   startDate?: string;
   reminderTime?: string;
@@ -99,6 +187,25 @@ export function validateHabitForm(
 
   if (!(input.color in HABIT_COLOR_MAP)) {
     errors.color = 'Pilih warna habit.';
+  }
+
+  if (input.habitType === 'count') {
+    const parsedTarget = parseTargetInput(input.targetInput);
+    if (parsedTarget === null) {
+      errors.target = 'Masukkan angka lebih dari 0 (maksimal 2 desimal).';
+    }
+    const resolvedUnit = resolveFormUnit(input);
+    if (!resolvedUnit) {
+      errors.unit =
+        input.unitOption === CUSTOM_UNIT_OPTION
+          ? 'Isi satuan custom (1–12 karakter).'
+          : 'Pilih satuan habit.';
+    } else if (
+      input.unitOption === CUSTOM_UNIT_OPTION &&
+      resolvedUnit.length > 12
+    ) {
+      errors.unit = 'Satuan custom maksimal 12 karakter.';
+    }
   }
 
   if (input.frequencyType === 'specific_days') {
@@ -140,10 +247,23 @@ export function isHabitFormDirty(
   if (initial.name !== current.name) return true;
   if (initial.icon !== current.icon) return true;
   if (initial.color !== current.color) return true;
+  if (initial.habitType !== current.habitType) return true;
+  if (initial.checkMode !== current.checkMode) return true;
   if (initial.frequencyType !== current.frequencyType) return true;
   if (initial.startDate !== current.startDate) return true;
   if (initial.reminderTime !== current.reminderTime) return true;
   if (initial.description !== current.description) return true;
+
+  if (current.habitType === 'count') {
+    if (initial.targetInput.trim() !== current.targetInput.trim()) return true;
+    if (initial.unitOption !== current.unitOption) return true;
+    if (
+      current.unitOption === CUSTOM_UNIT_OPTION &&
+      initial.customUnit.trim() !== current.customUnit.trim()
+    ) {
+      return true;
+    }
+  }
 
   if (current.frequencyType === 'specific_days') {
     const a = normalizeDaysOfWeek(initial.daysOfWeek);

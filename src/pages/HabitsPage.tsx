@@ -7,6 +7,8 @@ import HabitCard from '../components/HabitCard';
 import HabitFormModal from '../components/HabitFormModal';
 import HabitOverviewModal from '../components/HabitOverviewModal';
 import WeeklyCalendar from '../components/WeeklyCalendar';
+import { getAvailableUnitOptions } from '../services/habitForm';
+import { isHabitCompletedOnDate } from '../services/goals';
 import { calculateDailySummary } from '../services/progress';
 import {
   isHabitScheduledOnDate,
@@ -18,6 +20,7 @@ import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 
 const HabitsPage: React.FC = () => {
   const habits = useHabitStore((s) => s.habits);
+  const archivedHabits = useHabitStore((s) => s.archivedHabits);
   const today = useHabitStore((s) => s.today);
   const selectedDate = useHabitStore((s) => s.selectedDate);
   const showCardHeatmap = useHabitStore((s) => s.showCardHeatmap);
@@ -42,6 +45,11 @@ const HabitsPage: React.FC = () => {
     [habits, overviewHabitId],
   );
 
+  const availableUnits = useMemo(
+    () => getAvailableUnitOptions([...habits, ...archivedHabits]),
+    [habits, archivedHabits],
+  );
+
   const dailySummary = useMemo(
     () => calculateDailySummary(habits, selectedDate, today),
     [habits, selectedDate, today],
@@ -56,7 +64,11 @@ const HabitsPage: React.FC = () => {
           selectedDate,
         );
         const isSnoozed = isHabitSnoozedOnDate(habit.pauses, selectedDate);
-        const isChecked = habit.checkIns.includes(selectedDate);
+        const isChecked = isHabitCompletedOnDate(
+          habit.goalHistory,
+          habit.checkInValues,
+          selectedDate,
+        );
         const isDimmed = !isScheduled || isSnoozed;
         const statusLabel = isSnoozed
           ? 'Ditunda'
@@ -188,6 +200,7 @@ const HabitsPage: React.FC = () => {
         <HabitFormModal
           isOpen={isFormOpen}
           editingHabit={editingHabit}
+          availableUnits={availableUnits}
           onClose={() => {
             setIsFormOpen(false);
             setEditingHabit(null);
