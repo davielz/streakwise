@@ -14,18 +14,10 @@ import {
   getTodayLocalDate,
   isValidDateString,
 } from '../utils/date';
+import { HABIT_COLORS } from '../constants/habitOptions';
 import { roundToTwoDecimals } from './goals';
 
-const VALID_COLORS = new Set<HabitColorKey>([
-  'red',
-  'orange',
-  'yellow',
-  'green',
-  'teal',
-  'blue',
-  'purple',
-  'pink',
-]);
+const VALID_COLORS = new Set<HabitColorKey>(HABIT_COLORS.map((c) => c.key));
 
 const VALID_FREQ_TYPES = new Set<FrequencyType>([
   'daily',

@@ -22,15 +22,25 @@
   --sw-radius-card: 16px;
   --sw-touch-min: 48px;
 
-  /* Palet habit (8 warna, PRD 11.1) */
+  /* Palet habit (18 warna, grid 3x6, PRD v1.2.0 bagian 6.4) */
   --sw-habit-red: #EF4444;
   --sw-habit-orange: #F97316;
-  --sw-habit-yellow: #EAB308;
+  --sw-habit-peach: #FDA77F;
+  --sw-habit-yellow: #FACC15;
+  --sw-habit-olive: #A3A33A;
+  --sw-habit-lime: #84CC16;
   --sw-habit-green: #22C55E;
+  --sw-habit-forest: #15803D;
   --sw-habit-teal: #14B8A6;
+  --sw-habit-cyan: #22D3EE;
   --sw-habit-blue: #3B82F6;
-  --sw-habit-purple: #A855F7;
-  --sw-habit-pink: #EC4899;
+  --sw-habit-indigo: #6366F1;
+  --sw-habit-lavender: #B4A0FF;
+  --sw-habit-purple: #9333EA;
+  --sw-habit-fuchsia: #D946EF;
+  --sw-habit-pink: #F472B6;
+  --sw-habit-brown: #A8713A;
+  --sw-habit-slate: #64748B;
 
   /* Tema Terang (PRD 11.1) */
   --sw-bg: #FFFFFF;
@@ -2043,50 +2053,146 @@ ion-tab-button {
   cursor: pointer;
 }
 
-/* Grid 24 ikon */
-.sw-icon-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
+/* Pemilih ikon di form & modal layar penuh (PRD 6.5) */
+.sw-icon-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--sw-space-3);
+  width: 100%;
+  min-height: var(--sw-touch-min);
+  padding: var(--sw-space-2) var(--sw-space-3);
+  border-radius: 14px;
+  border: 1px solid var(--sw-border);
+  background: var(--sw-card);
+  color: var(--sw-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sw-icon-trigger:focus-visible {
+  outline: 2px solid var(--sw-accent);
+  outline-offset: 2px;
+}
+
+.sw-icon-trigger-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.sw-icon-trigger-name {
+  font-size: var(--sw-text-body);
+  font-weight: 600;
+}
+
+.sw-icon-picker-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sw-space-4) var(--sw-space-3);
+  background: var(--sw-modal-bg);
+}
+
+.sw-icon-picker-search-icon {
+  position: absolute;
+  left: calc(var(--sw-space-4) + 12px);
+  font-size: 18px;
+  color: var(--sw-text-muted);
+  pointer-events: none;
+}
+
+.sw-icon-picker-search {
+  width: 100%;
+  padding-left: 38px;
+}
+
+.sw-icon-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sw-space-4);
+  padding: var(--sw-space-3) var(--sw-space-4) calc(var(--sw-space-6) + env(safe-area-inset-bottom));
+}
+
+.sw-icon-picker-section {
+  display: flex;
+  flex-direction: column;
   gap: var(--sw-space-2);
 }
 
-.sw-icon-choice {
-  min-height: var(--sw-touch-min);
+.sw-icon-picker-heading {
+  margin: 0;
+  font-size: var(--sw-text-caption);
+  font-weight: 700;
+  color: var(--sw-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sw-icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--sw-space-2);
+}
+
+.sw-icon-picker-item {
+  min-height: 60px;
+  padding: 6px 2px;
   border-radius: 12px;
   border: 1px solid var(--sw-border);
   background: var(--sw-card);
   color: var(--sw-text);
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   font-size: 22px;
   cursor: pointer;
 }
 
-.sw-icon-choice.is-selected {
-  border-color: var(--sw-primary);
-  background: color-mix(in oklab, var(--sw-primary) 20%, var(--sw-card));
-  color: var(--sw-primary);
+.sw-icon-picker-item:focus-visible {
+  outline: 2px solid var(--sw-accent);
+  outline-offset: 2px;
 }
 
-/* 8 warna habit */
-.sw-color-row {
+.sw-icon-picker-label {
+  font-size: 10px;
+  line-height: 1.1;
+  color: var(--sw-text-muted);
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sw-icon-picker-empty {
+  margin: var(--sw-space-8) 0;
+  text-align: center;
+  font-size: var(--sw-text-body);
+  color: var(--sw-text-muted);
+}
+
+/* 18 warna habit: grid 3 baris x 6 kolom (PRD 6.4) */
+.sw-color-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: var(--sw-space-2);
+  justify-items: center;
 }
 
 .sw-color-swatch {
-  aspect-ratio: 1 / 1;
-  min-width: 32px;
-  min-height: 32px;
+  width: var(--sw-touch-min);
+  height: var(--sw-touch-min);
   border-radius: 50%;
   border: 2px solid transparent;
   color: #17100E;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 20px;
   cursor: pointer;
   padding: 0;
 }

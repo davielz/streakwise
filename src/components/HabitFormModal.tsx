@@ -18,10 +18,14 @@ import {
 import {
   CUSTOM_UNIT_OPTION,
   HABIT_COLORS,
-  HABIT_ICONS,
+  HABIT_COLOR_MAP,
   PRESET_UNITS,
   WEEKDAYS,
+  getContrastIconColor,
+  getHabitIconLabel,
+  getHabitIconSrc,
 } from '../constants/habitOptions';
+import IconPickerModal from './IconPickerModal';
 import {
   classifyGoalChange,
   formatGoalValue,
@@ -91,6 +95,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
   const [goalChangeAlertMsg, setGoalChangeAlertMsg] = useState<string | null>(
     null,
   );
+  const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -104,6 +109,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     setIsSaving(false);
     setShowDiscardAlert(false);
     setGoalChangeAlertMsg(null);
+    setIsIconPickerOpen(false);
   }, [isOpen, editingHabit, today, availableUnits]);
 
   const errors = useMemo(() => validateHabitForm(form, today), [form, today]);
@@ -127,6 +133,10 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     const handleBack = (ev: Event) => {
       const event = ev as IonBackButtonEvent;
       event.detail.register(MODAL_BACK_PRIORITY, () => {
+        if (isIconPickerOpen) {
+          setIsIconPickerOpen(false);
+          return;
+        }
         if (goalChangeAlertMsg !== null) {
           setGoalChangeAlertMsg(null);
           return;
@@ -140,7 +150,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     };
     document.addEventListener('ionBackButton', handleBack);
     return () => document.removeEventListener('ionBackButton', handleBack);
-  }, [isOpen, showDiscardAlert, goalChangeAlertMsg, requestClose]);
+  }, [isOpen, isIconPickerOpen, showDiscardAlert, goalChangeAlertMsg, requestClose]);
 
   const handleToggleDay = (day: WeekdayNumber) => {
     setTouched((prev) => ({ ...prev, frequency: true }));
@@ -280,45 +290,53 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             )}
           </div>
 
-          {/* 2. Ikon */}
-          <fieldset className="sw-fieldset">
-            <legend className="sw-label">
+          {/* 2. Ikon (PRD 6.5) */}
+          <div className="sw-field">
+            <span className="sw-label">
               Ikon <span className="sw-required" aria-hidden="true">*</span>
-            </legend>
-            <div className="sw-icon-grid">
-              {HABIT_ICONS.map((opt) => {
-                const selected = form.icon === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    className={`sw-icon-choice${selected ? ' is-selected' : ''}`}
-                    aria-label={opt.label}
-                    aria-pressed={selected}
-                    title={opt.label}
-                    onClick={() => setForm((prev) => ({ ...prev, icon: opt.key }))}
-                  >
-                    <IonIcon icon={opt.icon} aria-hidden="true" />
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+            </span>
+            <button
+              type="button"
+              className="sw-icon-trigger"
+              onClick={() => setIsIconPickerOpen(true)}
+            >
+              <span
+                className="sw-habit-icon-badge"
+                style={{
+                  backgroundColor: `color-mix(in oklab, ${(HABIT_COLOR_MAP[form.color] ?? HABIT_COLOR_MAP.orange).cssVar} 18%, transparent)`,
+                  color: (HABIT_COLOR_MAP[form.color] ?? HABIT_COLOR_MAP.orange).cssVar,
+                }}
+                aria-hidden="true"
+              >
+                <IonIcon icon={getHabitIconSrc(form.icon)} />
+              </span>
+              <span className="sw-icon-trigger-meta">
+                <span className="sw-icon-trigger-name">
+                  {getHabitIconLabel(form.icon)}
+                </span>
+                <span className="sw-caption">Pilih ikon</span>
+              </span>
+            </button>
+          </div>
 
-          {/* 3. Warna */}
+          {/* 3. Warna (PRD 6.4: grid 3x6) */}
           <fieldset className="sw-fieldset">
             <legend className="sw-label">
               Warna <span className="sw-required" aria-hidden="true">*</span>
             </legend>
-            <div className="sw-color-row">
+            <div className="sw-color-grid">
               {HABIT_COLORS.map((opt) => {
                 const selected = form.color === opt.key;
+                const checkColor = getContrastIconColor(opt.hex);
                 return (
                   <button
                     key={opt.key}
                     type="button"
                     className={`sw-color-swatch${selected ? ' is-selected' : ''}`}
-                    style={{ backgroundColor: opt.cssVar }}
+                    style={{
+                      backgroundColor: opt.cssVar,
+                      color: checkColor,
+                    }}
                     aria-label={opt.label}
                     aria-pressed={selected}
                     title={opt.label}
@@ -695,6 +713,14 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           </div>
         </form>
       </IonContent>
+
+      <IconPickerModal
+        isOpen={isIconPickerOpen}
+        selectedKey={form.icon}
+        accentCssVar={(HABIT_COLOR_MAP[form.color] ?? HABIT_COLOR_MAP.orange).cssVar}
+        onSelect={(icon) => setForm((prev) => ({ ...prev, icon }))}
+        onClose={() => setIsIconPickerOpen(false)}
+      />
 
       <IonAlert
         isOpen={goalChangeAlertMsg !== null}

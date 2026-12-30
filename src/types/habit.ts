@@ -12,12 +12,22 @@ export type WeekdayNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HabitColorKey =
   | 'red'
   | 'orange'
+  | 'peach'
   | 'yellow'
+  | 'olive'
+  | 'lime'
   | 'green'
+  | 'forest'
   | 'teal'
+  | 'cyan'
   | 'blue'
+  | 'indigo'
+  | 'lavender'
   | 'purple'
-  | 'pink';
+  | 'fuchsia'
+  | 'pink'
+  | 'brown'
+  | 'slate';
 
 export interface FrequencyConfig {
   frequencyType: FrequencyType;
