@@ -11,7 +11,7 @@ import {
 } from '@ionic/react';
 import { closeOutline, searchOutline } from 'ionicons/icons';
 import {
-  HABIT_ICON_CATEGORIES,
+  filterHabitIconCategories,
   normalizeHabitIconKey,
 } from '../constants/habitOptions';
 
@@ -62,22 +62,10 @@ const IconPickerModal: React.FC<IconPickerModalProps> = ({
     return () => document.removeEventListener('ionBackButton', handleBack);
   }, [isOpen, onClose]);
 
-  const filteredCategories = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return HABIT_ICON_CATEGORIES;
-
-    return HABIT_ICON_CATEGORIES.map((category) => {
-      const catMatch = category.name.toLowerCase().includes(q);
-      const icons = catMatch
-        ? category.icons
-        : category.icons.filter(
-            (item) =>
-              item.label.toLowerCase().includes(q) ||
-              item.key.toLowerCase().includes(q),
-          );
-      return { name: category.name, icons };
-    }).filter((cat) => cat.icons.length > 0);
-  }, [query]);
+  const filteredCategories = useMemo(
+    () => filterHabitIconCategories(query),
+    [query],
+  );
 
   const scrollToSelected = () => {
     if (selectedBtnRef.current) {
@@ -117,7 +105,7 @@ const IconPickerModal: React.FC<IconPickerModalProps> = ({
           <input
             type="search"
             className="sw-input sw-icon-picker-search"
-            placeholder="Cari ikon atau kategori..."
+            placeholder="Cari ikon"
             aria-label="Cari ikon"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -153,14 +141,12 @@ const IconPickerModal: React.FC<IconPickerModalProps> = ({
                         }
                         aria-label={opt.label}
                         aria-pressed={isSelected}
-                        title={opt.label}
                         onClick={() => {
                           onSelect(opt.key);
                           onClose();
                         }}
                       >
                         <IonIcon icon={opt.icon} aria-hidden="true" />
-                        <span className="sw-icon-picker-label">{opt.label}</span>
                       </button>
                     );
                   })}

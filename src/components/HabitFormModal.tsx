@@ -14,6 +14,7 @@ import {
 import {
   addOutline,
   checkmarkOutline,
+  chevronDownOutline,
   removeOutline,
   trashOutline,
 } from 'ionicons/icons';
@@ -32,6 +33,8 @@ import {
 } from '../constants/habitOptions';
 import { requestNotificationPermission } from '../services/notifications';
 import IconPickerModal from './IconPickerModal';
+import SegmentedField from './SegmentedField';
+import UnitPickerSheet from './UnitPickerSheet';
 import {
   classifyGoalChange,
   formatGoalValue,
@@ -103,6 +106,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     null,
   );
   const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
+  const [isUnitPickerOpen, setIsUnitPickerOpen] = useState(false);
   const [notifDeniedMsg, setNotifDeniedMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -118,6 +122,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     setShowDiscardAlert(false);
     setGoalChangeAlertMsg(null);
     setIsIconPickerOpen(false);
+    setIsUnitPickerOpen(false);
     setNotifDeniedMsg(null);
   }, [isOpen, editingHabit, today, availableUnits]);
 
@@ -375,6 +380,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             <button
               type="button"
               className="sw-icon-trigger"
+              aria-label={`Pilih ikon (${getHabitIconLabel(form.icon)})`}
               onClick={() => setIsIconPickerOpen(true)}
             >
               <span
@@ -387,12 +393,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
               >
                 <IonIcon icon={getHabitIconSrc(form.icon)} />
               </span>
-              <span className="sw-icon-trigger-meta">
-                <span className="sw-icon-trigger-name">
-                  {getHabitIconLabel(form.icon)}
-                </span>
-                <span className="sw-caption">Pilih ikon</span>
-              </span>
+              <span className="sw-icon-trigger-text">Pilih ikon</span>
             </button>
           </div>
 
@@ -410,18 +411,21 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     key={opt.key}
                     type="button"
                     className={`sw-color-swatch${selected ? ' is-selected' : ''}`}
-                    style={{
-                      backgroundColor: opt.cssVar,
-                      color: checkColor,
-                    }}
                     aria-label={opt.label}
                     aria-pressed={selected}
                     title={opt.label}
                     onClick={() => setForm((prev) => ({ ...prev, color: opt.key }))}
                   >
-                    {selected && (
-                      <IonIcon icon={checkmarkOutline} aria-hidden="true" />
-                    )}
+                    <span
+                      className="sw-color-chip"
+                      style={{
+                        backgroundColor: opt.cssVar,
+                        color: checkColor,
+                      }}
+                      aria-hidden="true"
+                    >
+                      {selected && <IonIcon icon={checkmarkOutline} />}
+                    </span>
                   </button>
                 );
               })}
@@ -433,29 +437,17 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             <legend className="sw-label">
               Tipe <span className="sw-required" aria-hidden="true">*</span>
             </legend>
-            <div className="sw-freq-options">
-              {(
-                [
-                  { value: 'yes_no', label: 'Ya/Tidak' },
-                  { value: 'count', label: 'Hitungan' },
-                ] as { value: HabitType; label: string }[]
-              ).map((opt) => {
-                const selected = form.habitType === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`sw-chip${selected ? ' is-selected' : ''}`}
-                    aria-pressed={selected}
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, habitType: opt.value }))
-                    }
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedField<HabitType>
+              ariaLabel="Tipe habit"
+              value={form.habitType}
+              options={[
+                { value: 'yes_no', label: 'Ya/Tidak' },
+                { value: 'count', label: 'Hitungan' },
+              ]}
+              onChange={(habitType) =>
+                setForm((prev) => ({ ...prev, habitType }))
+              }
+            />
 
             {form.habitType === 'count' && (
               <div className="sw-form-subpanel">
@@ -499,72 +491,34 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   )}
                 </div>
 
-                <fieldset className="sw-fieldset">
-                  <legend className="sw-label">
+                <div className="sw-field">
+                  <span id="habit-unit-label" className="sw-label">
                     Satuan{' '}
                     <span className="sw-required" aria-hidden="true">*</span>
-                  </legend>
-                  <div className="sw-freq-options">
-                    {availableUnits.map((unit) => {
-                      const selected = form.unitOption === unit;
-                      return (
-                        <button
-                          key={unit}
-                          type="button"
-                          className={`sw-chip${selected ? ' is-selected' : ''}`}
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setTouched((prev) => ({ ...prev, unit: true }));
-                            setForm((prev) => ({ ...prev, unitOption: unit }));
-                          }}
-                        >
-                          {unit}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      className={`sw-chip${form.unitOption === CUSTOM_UNIT_OPTION ? ' is-selected' : ''}`}
-                      aria-pressed={form.unitOption === CUSTOM_UNIT_OPTION}
-                      onClick={() => {
-                        setTouched((prev) => ({ ...prev, unit: true }));
-                        setForm((prev) => ({
-                          ...prev,
-                          unitOption: CUSTOM_UNIT_OPTION,
-                        }));
-                      }}
-                    >
-                      Satuan lain…
-                    </button>
-                  </div>
-
-                  {form.unitOption === CUSTOM_UNIT_OPTION && (
-                    <input
-                      id="habit-custom-unit"
-                      name="customUnit"
-                      type="text"
-                      maxLength={12}
-                      className={`sw-input${touched.unit && errors.unit ? ' is-invalid' : ''}`}
-                      placeholder="1–12 karakter (mis. push-up)"
-                      value={form.customUnit}
-                      aria-label="Satuan custom"
-                      aria-invalid={touched.unit && Boolean(errors.unit)}
-                      aria-describedby={
-                        touched.unit && errors.unit
-                          ? 'habit-unit-error'
-                          : undefined
-                      }
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          customUnit: e.target.value,
-                        }))
-                      }
-                      onBlur={() =>
-                        setTouched((prev) => ({ ...prev, unit: true }))
-                      }
+                  </span>
+                  <button
+                    type="button"
+                    className={`sw-unit-trigger${touched.unit && errors.unit ? ' is-invalid' : ''}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={isUnitPickerOpen}
+                    aria-labelledby="habit-unit-label habit-unit-value"
+                    aria-invalid={touched.unit && Boolean(errors.unit)}
+                    aria-describedby={
+                      touched.unit && errors.unit ? 'habit-unit-error' : undefined
+                    }
+                    onClick={() => setIsUnitPickerOpen(true)}
+                  >
+                    <span id="habit-unit-value" className="sw-unit-trigger-label">
+                      {form.unitOption === CUSTOM_UNIT_OPTION
+                        ? form.customUnit.trim() || 'Pilih satuan'
+                        : form.unitOption}
+                    </span>
+                    <IonIcon
+                      icon={chevronDownOutline}
+                      className="sw-unit-trigger-icon"
+                      aria-hidden="true"
                     />
-                  )}
+                  </button>
 
                   {touched.unit && errors.unit && (
                     <span
@@ -575,36 +529,21 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                       {errors.unit}
                     </span>
                   )}
-                </fieldset>
+                </div>
 
                 <fieldset className="sw-fieldset">
                   <legend className="sw-label">Cara check</legend>
-                  <div className="sw-freq-options">
-                    {(
-                      [
-                        { value: 'add_one', label: 'Tambah 1' },
-                        { value: 'total', label: 'Input total' },
-                      ] as { value: CheckMode; label: string }[]
-                    ).map((opt) => {
-                      const selected = form.checkMode === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          className={`sw-chip${selected ? ' is-selected' : ''}`}
-                          aria-pressed={selected}
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              checkMode: opt.value,
-                            }))
-                          }
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <SegmentedField<CheckMode>
+                    ariaLabel="Cara check"
+                    value={form.checkMode}
+                    options={[
+                      { value: 'add_one', label: 'Tambah 1' },
+                      { value: 'total', label: 'Input total' },
+                    ]}
+                    onChange={(checkMode) =>
+                      setForm((prev) => ({ ...prev, checkMode }))
+                    }
+                  />
                   <span className="sw-caption">
                     {form.checkMode === 'total'
                       ? 'Ketuk tombol check untuk mengisi total harian sekaligus.'
@@ -620,50 +559,32 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             <legend className="sw-label">
               Frekuensi <span className="sw-required" aria-hidden="true">*</span>
             </legend>
-            <div className="sw-freq-options">
-              {(
-                [
-                  { value: 'daily', label: 'Setiap hari' },
-                  { value: 'specific_days', label: 'Hari tertentu' },
-                  { value: 'times_per_week', label: 'X kali seminggu' },
-                ] as { value: FrequencyType; label: string }[]
-              ).map((opt) => {
-                const selected = form.frequencyType === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`sw-chip${selected ? ' is-selected' : ''}`}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setTouched((prev) => ({ ...prev, frequency: true }));
-                      setForm((prev) => ({ ...prev, frequencyType: opt.value }));
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedField<FrequencyType>
+              ariaLabel="Frekuensi"
+              value={form.frequencyType}
+              options={[
+                { value: 'daily', label: 'Setiap hari' },
+                { value: 'specific_days', label: 'Hari tertentu' },
+                { value: 'times_per_week', label: 'X kali seminggu' },
+              ]}
+              onChange={(frequencyType) => {
+                setTouched((prev) => ({ ...prev, frequency: true }));
+                setForm((prev) => ({ ...prev, frequencyType }));
+              }}
+            />
 
             {form.frequencyType === 'specific_days' && (
-              <div className="sw-weekday-row" role="group" aria-label="Pilih hari">
-                {WEEKDAYS.map((day) => {
-                  const selected = form.daysOfWeek.includes(day.value);
-                  return (
-                    <button
-                      key={day.value}
-                      type="button"
-                      className={`sw-day-chip${selected ? ' is-selected' : ''}`}
-                      aria-label={day.fullLabel}
-                      aria-pressed={selected}
-                      onClick={() => handleToggleDay(day.value)}
-                    >
-                      {day.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
+              <SegmentedField<WeekdayNumber>
+                multiple
+                ariaLabel="Pilih hari"
+                value={form.daysOfWeek}
+                options={WEEKDAYS.map((day) => ({
+                  value: day.value,
+                  label: day.shortLabel,
+                  ariaLabel: day.fullLabel,
+                }))}
+                onToggle={handleToggleDay}
+              />
             )}
 
             {form.frequencyType === 'times_per_week' && (
@@ -861,6 +782,24 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
         accentCssVar={(HABIT_COLOR_MAP[form.color] ?? HABIT_COLOR_MAP.orange).cssVar}
         onSelect={(icon) => setForm((prev) => ({ ...prev, icon }))}
         onClose={() => setIsIconPickerOpen(false)}
+      />
+
+      <UnitPickerSheet
+        isOpen={isUnitPickerOpen}
+        availableUnits={availableUnits}
+        selectedUnit={
+          form.unitOption === CUSTOM_UNIT_OPTION
+            ? form.customUnit.trim() || null
+            : form.unitOption
+        }
+        customUnitValue={
+          form.unitOption === CUSTOM_UNIT_OPTION ? form.customUnit : ''
+        }
+        onSelect={(unitOption, customUnit) => {
+          setTouched((prev) => ({ ...prev, unit: true }));
+          setForm((prev) => ({ ...prev, unitOption, customUnit }));
+        }}
+        onClose={() => setIsUnitPickerOpen(false)}
       />
 
       <IonAlert
