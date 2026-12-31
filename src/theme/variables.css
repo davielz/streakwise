@@ -1563,8 +1563,8 @@ ion-tab-button {
 .sw-habit-check-btn:focus-visible,
 .sw-icon-choice:focus-visible,
 .sw-color-swatch:focus-visible,
+.sw-segmented-item:focus-visible,
 .sw-chip:focus-visible,
-.sw-day-chip:focus-visible,
 .sw-stepper-btn:focus-visible,
 .sw-input:focus-visible,
 .sw-link-btn:focus-visible {
@@ -1993,6 +1993,11 @@ ion-tab-button {
   gap: var(--sw-space-2);
 }
 
+.sw-fieldset > legend {
+  padding: 0;
+  margin-bottom: var(--sw-space-2);
+}
+
 .sw-label-row {
   display: flex;
   align-items: center;
@@ -2175,38 +2180,104 @@ ion-tab-button {
   color: var(--sw-text-muted);
 }
 
-/* 18 warna habit: grid 3 baris x 6 kolom (PRD 6.4) */
+/* 18 warna habit: grid 3 baris x 6 kolom kotak (PRD v1.3.0 bagian 3.4) */
 .sw-color-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: var(--sw-space-2);
+  gap: 0;
   justify-items: center;
 }
 
 .sw-color-swatch {
   width: var(--sw-touch-min);
   height: var(--sw-touch-min);
-  border-radius: 50%;
-  border: 2px solid transparent;
-  color: #17100E;
+  border: 0;
+  background: transparent;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
   cursor: pointer;
-  padding: 0;
+  border-radius: 12px;
 }
 
-.sw-color-swatch.is-selected {
-  border-color: var(--sw-text);
-  box-shadow: 0 0 0 2px var(--sw-bg) inset;
+.sw-color-chip {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.sw-color-swatch.is-selected .sw-color-chip {
+  box-shadow: 0 0 0 2px var(--sw-modal-bg), 0 0 0 4px var(--sw-text);
+}
+
+/* Tab tersambung (PRD v1.3.0 bagian 3.3) */
+.sw-segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+  border: 1px solid var(--sw-border);
+  border-radius: 8px;
+  background: var(--sw-card);
+  box-sizing: border-box;
+}
+
+.sw-segmented-item {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px var(--sw-space-1);
+  background: var(--sw-card);
+  color: var(--sw-text);
+  font: inherit;
+  font-size: var(--sw-text-caption);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: normal;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+
+.sw-segmented-item + .sw-segmented-item {
+  border-left: 1px solid var(--sw-border);
+}
+
+.sw-segmented-item:first-child {
+  border-top-left-radius: 7px;
+  border-bottom-left-radius: 7px;
+}
+
+.sw-segmented-item:last-child {
+  border-top-right-radius: 7px;
+  border-bottom-right-radius: 7px;
+}
+
+.sw-segmented-item.is-selected {
+  background: var(--sw-primary);
+  color: var(--sw-primary-contrast);
+}
+
+.sw-segmented-item:focus-visible {
+  position: relative;
+  z-index: 1;
 }
 
 /* Frekuensi */
 .sw-form-subpanel {
   display: flex;
   flex-direction: column;
-  gap: var(--sw-space-3);
+  gap: var(--sw-space-4);
   margin-top: var(--sw-space-2);
   padding: var(--sw-space-3);
   border-radius: 16px;
@@ -2283,32 +2354,6 @@ ion-tab-button {
 }
 
 .sw-chip.is-selected {
-  background: var(--sw-primary);
-  border-color: var(--sw-primary);
-  color: var(--sw-primary-contrast);
-}
-
-.sw-weekday-row {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: var(--sw-space-1);
-  margin-top: var(--sw-space-1);
-}
-
-.sw-day-chip {
-  min-height: var(--sw-touch-min);
-  padding: 0;
-  border-radius: 12px;
-  border: 1px solid var(--sw-border);
-  background: var(--sw-card);
-  color: var(--sw-text);
-  font: inherit;
-  font-size: var(--sw-text-caption);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.sw-day-chip.is-selected {
   background: var(--sw-primary);
   border-color: var(--sw-primary);
   color: var(--sw-primary-contrast);

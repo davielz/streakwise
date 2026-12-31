@@ -32,6 +32,7 @@ import {
 } from '../constants/habitOptions';
 import { requestNotificationPermission } from '../services/notifications';
 import IconPickerModal from './IconPickerModal';
+import SegmentedField from './SegmentedField';
 import {
   classifyGoalChange,
   formatGoalValue,
@@ -410,18 +411,21 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     key={opt.key}
                     type="button"
                     className={`sw-color-swatch${selected ? ' is-selected' : ''}`}
-                    style={{
-                      backgroundColor: opt.cssVar,
-                      color: checkColor,
-                    }}
                     aria-label={opt.label}
                     aria-pressed={selected}
                     title={opt.label}
                     onClick={() => setForm((prev) => ({ ...prev, color: opt.key }))}
                   >
-                    {selected && (
-                      <IonIcon icon={checkmarkOutline} aria-hidden="true" />
-                    )}
+                    <span
+                      className="sw-color-chip"
+                      style={{
+                        backgroundColor: opt.cssVar,
+                        color: checkColor,
+                      }}
+                      aria-hidden="true"
+                    >
+                      {selected && <IonIcon icon={checkmarkOutline} />}
+                    </span>
                   </button>
                 );
               })}
@@ -433,29 +437,17 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             <legend className="sw-label">
               Tipe <span className="sw-required" aria-hidden="true">*</span>
             </legend>
-            <div className="sw-freq-options">
-              {(
-                [
-                  { value: 'yes_no', label: 'Ya/Tidak' },
-                  { value: 'count', label: 'Hitungan' },
-                ] as { value: HabitType; label: string }[]
-              ).map((opt) => {
-                const selected = form.habitType === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`sw-chip${selected ? ' is-selected' : ''}`}
-                    aria-pressed={selected}
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, habitType: opt.value }))
-                    }
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedField<HabitType>
+              ariaLabel="Tipe habit"
+              value={form.habitType}
+              options={[
+                { value: 'yes_no', label: 'Ya/Tidak' },
+                { value: 'count', label: 'Hitungan' },
+              ]}
+              onChange={(habitType) =>
+                setForm((prev) => ({ ...prev, habitType }))
+              }
+            />
 
             {form.habitType === 'count' && (
               <div className="sw-form-subpanel">
@@ -579,32 +571,17 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
                 <fieldset className="sw-fieldset">
                   <legend className="sw-label">Cara check</legend>
-                  <div className="sw-freq-options">
-                    {(
-                      [
-                        { value: 'add_one', label: 'Tambah 1' },
-                        { value: 'total', label: 'Input total' },
-                      ] as { value: CheckMode; label: string }[]
-                    ).map((opt) => {
-                      const selected = form.checkMode === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          className={`sw-chip${selected ? ' is-selected' : ''}`}
-                          aria-pressed={selected}
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              checkMode: opt.value,
-                            }))
-                          }
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <SegmentedField<CheckMode>
+                    ariaLabel="Cara check"
+                    value={form.checkMode}
+                    options={[
+                      { value: 'add_one', label: 'Tambah 1' },
+                      { value: 'total', label: 'Input total' },
+                    ]}
+                    onChange={(checkMode) =>
+                      setForm((prev) => ({ ...prev, checkMode }))
+                    }
+                  />
                   <span className="sw-caption">
                     {form.checkMode === 'total'
                       ? 'Ketuk tombol check untuk mengisi total harian sekaligus.'
@@ -620,50 +597,32 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             <legend className="sw-label">
               Frekuensi <span className="sw-required" aria-hidden="true">*</span>
             </legend>
-            <div className="sw-freq-options">
-              {(
-                [
-                  { value: 'daily', label: 'Setiap hari' },
-                  { value: 'specific_days', label: 'Hari tertentu' },
-                  { value: 'times_per_week', label: 'X kali seminggu' },
-                ] as { value: FrequencyType; label: string }[]
-              ).map((opt) => {
-                const selected = form.frequencyType === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`sw-chip${selected ? ' is-selected' : ''}`}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setTouched((prev) => ({ ...prev, frequency: true }));
-                      setForm((prev) => ({ ...prev, frequencyType: opt.value }));
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedField<FrequencyType>
+              ariaLabel="Frekuensi"
+              value={form.frequencyType}
+              options={[
+                { value: 'daily', label: 'Setiap hari' },
+                { value: 'specific_days', label: 'Hari tertentu' },
+                { value: 'times_per_week', label: 'X kali seminggu' },
+              ]}
+              onChange={(frequencyType) => {
+                setTouched((prev) => ({ ...prev, frequency: true }));
+                setForm((prev) => ({ ...prev, frequencyType }));
+              }}
+            />
 
             {form.frequencyType === 'specific_days' && (
-              <div className="sw-weekday-row" role="group" aria-label="Pilih hari">
-                {WEEKDAYS.map((day) => {
-                  const selected = form.daysOfWeek.includes(day.value);
-                  return (
-                    <button
-                      key={day.value}
-                      type="button"
-                      className={`sw-day-chip${selected ? ' is-selected' : ''}`}
-                      aria-label={day.fullLabel}
-                      aria-pressed={selected}
-                      onClick={() => handleToggleDay(day.value)}
-                    >
-                      {day.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
+              <SegmentedField<WeekdayNumber>
+                multiple
+                ariaLabel="Pilih hari"
+                value={form.daysOfWeek}
+                options={WEEKDAYS.map((day) => ({
+                  value: day.value,
+                  label: day.shortLabel,
+                  ariaLabel: day.fullLabel,
+                }))}
+                onToggle={handleToggleDay}
+              />
             )}
 
             {form.frequencyType === 'times_per_week' && (
