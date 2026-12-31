@@ -14,6 +14,7 @@ import {
 import {
   addOutline,
   checkmarkOutline,
+  chevronDownOutline,
   removeOutline,
   trashOutline,
 } from 'ionicons/icons';
@@ -33,6 +34,7 @@ import {
 import { requestNotificationPermission } from '../services/notifications';
 import IconPickerModal from './IconPickerModal';
 import SegmentedField from './SegmentedField';
+import UnitPickerSheet from './UnitPickerSheet';
 import {
   classifyGoalChange,
   formatGoalValue,
@@ -104,6 +106,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     null,
   );
   const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
+  const [isUnitPickerOpen, setIsUnitPickerOpen] = useState(false);
   const [notifDeniedMsg, setNotifDeniedMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -119,6 +122,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     setShowDiscardAlert(false);
     setGoalChangeAlertMsg(null);
     setIsIconPickerOpen(false);
+    setIsUnitPickerOpen(false);
     setNotifDeniedMsg(null);
   }, [isOpen, editingHabit, today, availableUnits]);
 
@@ -491,72 +495,34 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   )}
                 </div>
 
-                <fieldset className="sw-fieldset">
-                  <legend className="sw-label">
+                <div className="sw-field">
+                  <span id="habit-unit-label" className="sw-label">
                     Satuan{' '}
                     <span className="sw-required" aria-hidden="true">*</span>
-                  </legend>
-                  <div className="sw-freq-options">
-                    {availableUnits.map((unit) => {
-                      const selected = form.unitOption === unit;
-                      return (
-                        <button
-                          key={unit}
-                          type="button"
-                          className={`sw-chip${selected ? ' is-selected' : ''}`}
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setTouched((prev) => ({ ...prev, unit: true }));
-                            setForm((prev) => ({ ...prev, unitOption: unit }));
-                          }}
-                        >
-                          {unit}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      className={`sw-chip${form.unitOption === CUSTOM_UNIT_OPTION ? ' is-selected' : ''}`}
-                      aria-pressed={form.unitOption === CUSTOM_UNIT_OPTION}
-                      onClick={() => {
-                        setTouched((prev) => ({ ...prev, unit: true }));
-                        setForm((prev) => ({
-                          ...prev,
-                          unitOption: CUSTOM_UNIT_OPTION,
-                        }));
-                      }}
-                    >
-                      Satuan lain…
-                    </button>
-                  </div>
-
-                  {form.unitOption === CUSTOM_UNIT_OPTION && (
-                    <input
-                      id="habit-custom-unit"
-                      name="customUnit"
-                      type="text"
-                      maxLength={12}
-                      className={`sw-input${touched.unit && errors.unit ? ' is-invalid' : ''}`}
-                      placeholder="1–12 karakter (mis. push-up)"
-                      value={form.customUnit}
-                      aria-label="Satuan custom"
-                      aria-invalid={touched.unit && Boolean(errors.unit)}
-                      aria-describedby={
-                        touched.unit && errors.unit
-                          ? 'habit-unit-error'
-                          : undefined
-                      }
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          customUnit: e.target.value,
-                        }))
-                      }
-                      onBlur={() =>
-                        setTouched((prev) => ({ ...prev, unit: true }))
-                      }
+                  </span>
+                  <button
+                    type="button"
+                    className={`sw-unit-trigger${touched.unit && errors.unit ? ' is-invalid' : ''}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={isUnitPickerOpen}
+                    aria-labelledby="habit-unit-label habit-unit-value"
+                    aria-invalid={touched.unit && Boolean(errors.unit)}
+                    aria-describedby={
+                      touched.unit && errors.unit ? 'habit-unit-error' : undefined
+                    }
+                    onClick={() => setIsUnitPickerOpen(true)}
+                  >
+                    <span id="habit-unit-value" className="sw-unit-trigger-label">
+                      {form.unitOption === CUSTOM_UNIT_OPTION
+                        ? form.customUnit.trim() || 'Pilih satuan'
+                        : form.unitOption}
+                    </span>
+                    <IonIcon
+                      icon={chevronDownOutline}
+                      className="sw-unit-trigger-icon"
+                      aria-hidden="true"
                     />
-                  )}
+                  </button>
 
                   {touched.unit && errors.unit && (
                     <span
@@ -567,7 +533,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                       {errors.unit}
                     </span>
                   )}
-                </fieldset>
+                </div>
 
                 <fieldset className="sw-fieldset">
                   <legend className="sw-label">Cara check</legend>
@@ -820,6 +786,24 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
         accentCssVar={(HABIT_COLOR_MAP[form.color] ?? HABIT_COLOR_MAP.orange).cssVar}
         onSelect={(icon) => setForm((prev) => ({ ...prev, icon }))}
         onClose={() => setIsIconPickerOpen(false)}
+      />
+
+      <UnitPickerSheet
+        isOpen={isUnitPickerOpen}
+        availableUnits={availableUnits}
+        selectedUnit={
+          form.unitOption === CUSTOM_UNIT_OPTION
+            ? form.customUnit.trim() || null
+            : form.unitOption
+        }
+        customUnitValue={
+          form.unitOption === CUSTOM_UNIT_OPTION ? form.customUnit : ''
+        }
+        onSelect={(unitOption, customUnit) => {
+          setTouched((prev) => ({ ...prev, unit: true }));
+          setForm((prev) => ({ ...prev, unitOption, customUnit }));
+        }}
+        onClose={() => setIsUnitPickerOpen(false)}
       />
 
       <IonAlert

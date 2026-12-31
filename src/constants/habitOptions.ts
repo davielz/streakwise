@@ -393,8 +393,9 @@ export const WEEKDAYS: readonly WeekdayOption[] = [
 export const PRESET_UNITS = [
   'kali',
   'menit',
-  'halaman',
-  'gelas',
+  'jam',
+  'langkah',
+  'meter',
   'km',
 ] as const;
 

@@ -61,6 +61,59 @@ export function resolveFormUnit(input: HabitFormInput): string | null {
   return normalizeUnit(input.unitOption);
 }
 
+export interface CustomUnitResolution {
+  ok: true;
+  unitOption: string;
+  customUnit: string;
+  resolvedUnit: string;
+  isPreset: boolean;
+}
+
+/**
+ * Validasi dan normalisasi input satuan custom dari sheet "Pilih satuan" (PRD v1.3.0 bagian 3.6).
+ * - Spasi awal/akhir dibuang; kosong ditolak; maksimal 12 karakter.
+ * - Sama dengan satuan bawaan (tanpa membedakan huruf besar/kecil) dianggap satuan bawaan.
+ */
+export function resolveCustomUnitInput(
+  raw: string,
+  availableUnits: readonly string[] = PRESET_UNITS,
+): CustomUnitResolution | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: 'Isi nama satuan (1–12 karakter).' };
+  }
+  if (trimmed.length > 12) {
+    return { ok: false, error: 'Nama satuan maksimal 12 karakter.' };
+  }
+  const lower = trimmed.toLowerCase();
+  const matchedPreset = PRESET_UNITS.find((u) => u.toLowerCase() === lower);
+  if (matchedPreset) {
+    return {
+      ok: true,
+      unitOption: matchedPreset,
+      customUnit: '',
+      resolvedUnit: matchedPreset,
+      isPreset: true,
+    };
+  }
+  if (availableUnits.includes(trimmed)) {
+    return {
+      ok: true,
+      unitOption: trimmed,
+      customUnit: '',
+      resolvedUnit: trimmed,
+      isPreset: false,
+    };
+  }
+  return {
+    ok: true,
+    unitOption: CUSTOM_UNIT_OPTION,
+    customUnit: trimmed,
+    resolvedUnit: trimmed,
+    isPreset: false,
+  };
+}
+
 export function toGoalConfig(input: HabitFormInput): GoalConfig {
   if (input.habitType === 'yes_no') {
     return { habitType: 'yes_no', target: 1, unit: null };
