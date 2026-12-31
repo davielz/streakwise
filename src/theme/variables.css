@@ -474,10 +474,10 @@ ion-tab-button {
 
 .sw-detail-days {
   display: grid;
-  grid-template-rows: 16px repeat(7, 18px);
-  gap: 4px;
+  grid-template-rows: 16px repeat(7, 12px);
+  gap: 3px;
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--sw-text-muted);
 }
 
@@ -494,15 +494,15 @@ ion-tab-button {
 
 .sw-detail-grid {
   display: grid;
-  grid-template-rows: 16px repeat(7, 18px);
+  grid-template-rows: 16px repeat(7, 12px);
   grid-auto-flow: column;
-  grid-auto-columns: 18px;
-  gap: 4px;
+  grid-auto-columns: 12px;
+  gap: 3px;
   width: max-content;
 }
 
 .sw-detail-month {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--sw-text-muted);
   white-space: nowrap;
   align-self: end;
@@ -510,11 +510,11 @@ ion-tab-button {
 }
 
 .sw-detail-cell {
-  width: 18px;
-  height: 18px;
+  width: 12px;
+  height: 12px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--sw-heatmap-empty);
   cursor: pointer;
 }
@@ -528,8 +528,8 @@ ion-tab-button {
 }
 
 .sw-detail-cell-spacer {
-  width: 18px;
-  height: 18px;
+  width: 12px;
+  height: 12px;
 }
 
 .sw-detail-cell-info {
