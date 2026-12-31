@@ -69,11 +69,21 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
 
   const monthLabelByCol = useMemo(() => {
     const map = new Map<number, string>();
-    for (const m of grid.monthLabels) {
+    const labels = grid.monthLabels;
+    for (let i = 0; i < labels.length; i += 1) {
+      const m = labels[i];
+      if (
+        variant === 'detail' &&
+        i === 0 &&
+        labels.length > 1 &&
+        labels[1].col - m.col < 2
+      ) {
+        continue;
+      }
       map.set(m.col, m.label);
     }
     return map;
-  }, [grid.monthLabels]);
+  }, [grid.monthLabels, variant]);
 
   const selectedCell = useMemo(
     () =>
@@ -152,7 +162,29 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
           role="region"
           aria-label="Heatmap detail habit"
         >
-          <div className="sw-detail-grid">
+          <div
+            className="sw-detail-grid"
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest('button')) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              const relX = event.clientX - rect.left;
+              const relY = event.clientY - rect.top - 19; // header 16px + gap 3px
+              if (relY < -3) return;
+              const step = 15; // sel 12px + gap 3px
+              const col = Math.max(
+                0,
+                Math.min(grid.columns - 1, Math.floor((relX + 1.5) / step)),
+              );
+              const row = Math.max(
+                0,
+                Math.min(6, Math.floor((relY + 1.5) / step)),
+              );
+              const cell = grid.cells[col * 7 + row];
+              if (cell && cell.state !== 'future') {
+                setSelectedDate(cell.date);
+              }
+            }}
+          >
             {Array.from({ length: grid.columns }, (_, colIdx) => {
               const colCells = grid.cells.slice(colIdx * 7, colIdx * 7 + 7);
               const monthLabel = monthLabelByCol.get(colIdx) ?? '';

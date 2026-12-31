@@ -230,7 +230,7 @@ const SettingsPage: React.FC = () => {
             />
             <IonLabel>
               <h3>Tentang Streakwise</h3>
-              <p>Sedikit demi sedikit, lama-lama menjadi bukit</p>
+              <p>Sedikit demi sedikit, lama-lama menjadi bukit · Lisensi MIT</p>
             </IonLabel>
           </IonItem>
         </IonList>
@@ -276,7 +276,7 @@ const SettingsPage: React.FC = () => {
         <IonAlert
           isOpen={showAbout}
           header={`Streakwise v${__APP_VERSION__}`}
-          message="Aplikasi pelacak kebiasaan offline-first. Filosofi: sedikit demi sedikit, lama-lama menjadi bukit."
+          message="Aplikasi pelacak kebiasaan offline-first. Filosofi: sedikit demi sedikit, lama-lama menjadi bukit. Lisensi MIT."
           buttons={['Tutup']}
           onDidDismiss={() => setShowAbout(false)}
         />

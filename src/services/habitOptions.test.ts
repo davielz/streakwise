@@ -4,6 +4,7 @@ import {
   HABIT_COLOR_MAP,
   HABIT_ICONS,
   HABIT_ICON_CATEGORIES,
+  filterHabitIconCategories,
   getHabitIconSrc,
   normalizeHabitIconKey,
 } from '../constants/habitOptions';
@@ -104,5 +105,50 @@ describe('habitOptions (PRD 6.4, 6.5, Lampiran A)', () => {
     expect(getHabitIconSrc('code')).toBe(getHabitIconSrc('code-slash'));
     expect(getHabitIconSrc('music')).toBe(getHabitIconSrc('musical-notes'));
     expect(getHabitIconSrc('palette')).toBe(getHabitIconSrc('color-palette'));
+  });
+
+  it('provides at least 2 non-empty id and en keywords for all 100 unique icons (PRD v1.3.0 3.5)', () => {
+    expect(HABIT_ICONS).toHaveLength(100);
+    expect(new Set(HABIT_ICONS.map((i) => i.key)).size).toBe(100);
+
+    for (const item of HABIT_ICONS) {
+      expect(item.keywords.id.length).toBeGreaterThanOrEqual(2);
+      expect(item.keywords.en.length).toBeGreaterThanOrEqual(2);
+      for (const kw of [...item.keywords.id, ...item.keywords.en]) {
+        expect(kw.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('searches icons by id/en keywords, label, category, multi-word, case-insensitive, and empty result', () => {
+    const collectKeys = (q: string) =>
+      filterHabitIconCategories(q).flatMap((c) => c.icons.map((i) => i.key));
+
+    // Empty / whitespace returns all 100 icons
+    expect(collectKeys('')).toHaveLength(100);
+    expect(collectKeys('   ')).toHaveLength(100);
+
+    // Indonesian keyword (partial, case-insensitive, trimmed)
+    expect(collectKeys('  GOWES  ')).toContain('bicycle');
+    expect(collectKeys('hidr')).toContain('water');
+    expect(collectKeys('ngoding')).toContain('code-slash');
+
+    // English keyword
+    expect(collectKeys('hydration')).toContain('water');
+    expect(collectKeys('weightlifting')).toContain('barbell');
+    expect(collectKeys('budget')).toContain('pie-chart');
+
+    // Category match
+    const finance = filterHabitIconCategories('keuangan');
+    expect(finance).toHaveLength(1);
+    expect(finance[0].icons).toHaveLength(10);
+
+    // Multi-word: all words must match
+    expect(collectKeys('olahraga sepeda')).toEqual(['bicycle']);
+    expect(collectKeys('tetes mata')).toEqual(['eyedrop']);
+    expect(collectKeys('air gym')).toEqual([]);
+
+    // No match
+    expect(filterHabitIconCategories('zzz-tidak-ada')).toEqual([]);
   });
 });

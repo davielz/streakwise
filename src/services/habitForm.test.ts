@@ -3,17 +3,20 @@ import {
   createEmptyHabitForm,
   formatFrequencySummary,
   getAvailableUnitOptions,
+  habitToFormInput,
   isHabitFormDirty,
   isHabitFormValid,
   parseDaysOfWeek,
   parseTargetInput,
+  resolveCustomUnitInput,
   resolveFrequencyUpdateAction,
   serializeDaysOfWeek,
   toGoalConfig,
   validateHabitForm,
 } from './habitForm';
-import { CUSTOM_UNIT_OPTION } from '../constants/habitOptions';
-import type { FrequencyHistoryEntry } from '../types/habit';
+import { CUSTOM_UNIT_OPTION, PRESET_UNITS } from '../constants/habitOptions';
+import { classifyGoalChange } from './goals';
+import type { FrequencyHistoryEntry, HabitWithMeta } from '../types/habit';
 
 describe('habitForm (pure logic)', () => {
   const today = '2026-12-28';
@@ -220,9 +223,105 @@ describe('habitForm (pure logic)', () => {
         ],
       },
     ]);
-    expect(units).toContain('gelas');
     expect(units).toContain('push-up');
     expect(units).toContain('set');
+    expect(units).not.toContain('gelas');
+    expect(units).not.toContain('halaman');
+  });
+
+  it('treats legacy units gelas and halaman as custom without triggering unit change (PRD v1.3.0 3.6)', () => {
+    expect(PRESET_UNITS).toEqual(['kali', 'menit', 'jam', 'langkah', 'meter', 'km']);
+    expect(PRESET_UNITS).not.toContain('gelas');
+    expect(PRESET_UNITS).not.toContain('halaman');
+
+    for (const legacyUnit of ['gelas', 'halaman'] as const) {
+      const legacyHabit: HabitWithMeta = {
+        id: `h-${legacyUnit}`,
+        name: `Habit ${legacyUnit}`,
+        icon: 'water',
+        color: 'blue',
+        startDate: today,
+        checkMode: 'add_one',
+        reminderEnabled: false,
+        reminderTime: null,
+        reminderOffsetMin: 0,
+        habitTimes: [{ id: 't1', habitId: `h-${legacyUnit}`, time: '09:00' }],
+        description: null,
+        archivedAt: null,
+        createdAt: today,
+        currentGoal: { habitType: 'count', target: 8, unit: legacyUnit },
+        goalHistory: [],
+        currentFrequency: {
+          frequencyType: 'daily',
+          daysOfWeek: [],
+          timesPerWeek: 0,
+        },
+        frequencyHistory: [],
+        checkIns: [],
+        checkInValues: {},
+        pauses: [],
+        totalRepetitions: 0,
+      };
+
+      const formDefault = habitToFormInput(legacyHabit);
+      expect(formDefault.unitOption).toBe(CUSTOM_UNIT_OPTION);
+      expect(formDefault.customUnit).toBe(legacyUnit);
+      expect(toGoalConfig(formDefault).unit).toBe(legacyUnit);
+      expect(classifyGoalChange(legacyHabit.currentGoal, toGoalConfig(formDefault))).toBe('none');
+
+      const mergedUnits = getAvailableUnitOptions([legacyHabit]);
+      expect(mergedUnits.slice(0, PRESET_UNITS.length)).toEqual([...PRESET_UNITS]);
+      expect(mergedUnits).toContain(legacyUnit);
+
+      const formWithMerged = habitToFormInput(legacyHabit, mergedUnits);
+      expect(formWithMerged.unitOption).toBe(legacyUnit);
+      expect(formWithMerged.customUnit).toBe('');
+      expect(toGoalConfig(formWithMerged).unit).toBe(legacyUnit);
+      expect(classifyGoalChange(legacyHabit.currentGoal, toGoalConfig(formWithMerged))).toBe('none');
+    }
+  });
+
+  it('validates custom unit input and maps case-insensitive preset names (PRD v1.3.0 3.6)', () => {
+    expect(resolveCustomUnitInput('')).toEqual({
+      ok: false,
+      error: 'Isi nama satuan (1–12 karakter).',
+    });
+    expect(resolveCustomUnitInput('   ')).toEqual({
+      ok: false,
+      error: 'Isi nama satuan (1–12 karakter).',
+    });
+    expect(resolveCustomUnitInput('1234567890123')).toEqual({
+      ok: false,
+      error: 'Nama satuan maksimal 12 karakter.',
+    });
+    expect(resolveCustomUnitInput('  KM  ')).toEqual({
+      ok: true,
+      unitOption: 'km',
+      customUnit: '',
+      resolvedUnit: 'km',
+      isPreset: true,
+    });
+    expect(resolveCustomUnitInput('Menit')).toEqual({
+      ok: true,
+      unitOption: 'menit',
+      customUnit: '',
+      resolvedUnit: 'menit',
+      isPreset: true,
+    });
+    expect(resolveCustomUnitInput('  botol  ')).toEqual({
+      ok: true,
+      unitOption: CUSTOM_UNIT_OPTION,
+      customUnit: 'botol',
+      resolvedUnit: 'botol',
+      isPreset: false,
+    });
+    expect(resolveCustomUnitInput('gelas', [...PRESET_UNITS, 'gelas'])).toEqual({
+      ok: true,
+      unitOption: 'gelas',
+      customUnit: '',
+      resolvedUnit: 'gelas',
+      isPreset: false,
+    });
   });
 
   it('validates habit times (min 1, max 10, unique, HH:mm) and dirty reminder state', () => {
