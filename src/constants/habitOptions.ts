@@ -102,11 +102,17 @@ import {
 } from 'ionicons/icons';
 import type { HabitColorKey, WeekdayNumber } from '../types/habit';
 
+export interface HabitIconKeywords {
+  id: readonly string[];
+  en: readonly string[];
+}
+
 export interface HabitIconOption {
   key: string;
   label: string;
   category: string;
   icon: string;
+  keywords: HabitIconKeywords;
 }
 
 export interface HabitIconCategory {
@@ -123,151 +129,151 @@ export const HABIT_ICON_CATEGORIES: readonly HabitIconCategory[] = [
   {
     name: 'Kesehatan',
     icons: [
-      { key: 'water', label: 'Minum air', category: 'Kesehatan', icon: waterOutline },
-      { key: 'medkit', label: 'Obat', category: 'Kesehatan', icon: medkitOutline },
-      { key: 'medical', label: 'Medis', category: 'Kesehatan', icon: medicalOutline },
-      { key: 'heart', label: 'Jantung', category: 'Kesehatan', icon: heartOutline },
-      { key: 'pulse', label: 'Denyut nadi', category: 'Kesehatan', icon: pulseOutline },
-      { key: 'thermometer', label: 'Suhu', category: 'Kesehatan', icon: thermometerOutline },
-      { key: 'bandage', label: 'Perawatan luka', category: 'Kesehatan', icon: bandageOutline },
-      { key: 'eyedrop', label: 'Tetes mata', category: 'Kesehatan', icon: eyedropOutline },
-      { key: 'body', label: 'Tubuh', category: 'Kesehatan', icon: bodyOutline },
-      { key: 'scale', label: 'Timbang', category: 'Kesehatan', icon: scaleOutline },
+      { key: 'water', label: 'Minum air', category: 'Kesehatan', icon: waterOutline, keywords: { id: ['air', 'minum', 'hidrasi'], en: ['water', 'drink', 'hydration'] } },
+      { key: 'medkit', label: 'Obat', category: 'Kesehatan', icon: medkitOutline, keywords: { id: ['obat', 'p3k'], en: ['medicine', 'first aid'] } },
+      { key: 'medical', label: 'Medis', category: 'Kesehatan', icon: medicalOutline, keywords: { id: ['medis', 'dokter'], en: ['medical', 'doctor'] } },
+      { key: 'heart', label: 'Jantung', category: 'Kesehatan', icon: heartOutline, keywords: { id: ['jantung', 'hati'], en: ['heart', 'cardio'] } },
+      { key: 'pulse', label: 'Denyut nadi', category: 'Kesehatan', icon: pulseOutline, keywords: { id: ['denyut', 'nadi'], en: ['pulse', 'heartbeat'] } },
+      { key: 'thermometer', label: 'Suhu', category: 'Kesehatan', icon: thermometerOutline, keywords: { id: ['suhu', 'demam'], en: ['temperature', 'fever'] } },
+      { key: 'bandage', label: 'Perawatan luka', category: 'Kesehatan', icon: bandageOutline, keywords: { id: ['luka', 'perban'], en: ['wound', 'bandage'] } },
+      { key: 'eyedrop', label: 'Tetes mata', category: 'Kesehatan', icon: eyedropOutline, keywords: { id: ['tetes mata', 'mata'], en: ['eye drops', 'eye'] } },
+      { key: 'body', label: 'Tubuh', category: 'Kesehatan', icon: bodyOutline, keywords: { id: ['tubuh', 'postur'], en: ['body', 'posture'] } },
+      { key: 'scale', label: 'Timbang', category: 'Kesehatan', icon: scaleOutline, keywords: { id: ['timbang', 'berat badan'], en: ['scale', 'weight'] } },
     ],
   },
   {
     name: 'Olahraga',
     icons: [
-      { key: 'barbell', label: 'Angkat beban', category: 'Olahraga', icon: barbellOutline },
-      { key: 'fitness', label: 'Kebugaran', category: 'Olahraga', icon: fitnessOutline },
-      { key: 'walk', label: 'Jalan kaki', category: 'Olahraga', icon: walkOutline },
-      { key: 'bicycle', label: 'Sepeda', category: 'Olahraga', icon: bicycleOutline },
-      { key: 'football', label: 'Sepak bola', category: 'Olahraga', icon: footballOutline },
-      { key: 'basketball', label: 'Basket', category: 'Olahraga', icon: basketballOutline },
-      { key: 'tennisball', label: 'Tenis', category: 'Olahraga', icon: tennisballOutline },
-      { key: 'flame', label: 'Semangat', category: 'Olahraga', icon: flameOutline },
-      { key: 'footsteps', label: 'Langkah', category: 'Olahraga', icon: footstepsOutline },
-      { key: 'stopwatch', label: 'Stopwatch', category: 'Olahraga', icon: stopwatchOutline },
+      { key: 'barbell', label: 'Angkat beban', category: 'Olahraga', icon: barbellOutline, keywords: { id: ['angkat beban', 'gym', 'otot'], en: ['weightlifting', 'gym', 'muscle'] } },
+      { key: 'fitness', label: 'Kebugaran', category: 'Olahraga', icon: fitnessOutline, keywords: { id: ['kebugaran', 'olahraga'], en: ['fitness', 'workout'] } },
+      { key: 'walk', label: 'Jalan kaki', category: 'Olahraga', icon: walkOutline, keywords: { id: ['jalan kaki', 'jalan'], en: ['walk', 'walking'] } },
+      { key: 'bicycle', label: 'Sepeda', category: 'Olahraga', icon: bicycleOutline, keywords: { id: ['sepeda', 'gowes'], en: ['bicycle', 'cycling'] } },
+      { key: 'football', label: 'Sepak bola', category: 'Olahraga', icon: footballOutline, keywords: { id: ['sepak bola', 'futsal'], en: ['football', 'soccer'] } },
+      { key: 'basketball', label: 'Basket', category: 'Olahraga', icon: basketballOutline, keywords: { id: ['basket', 'bola'], en: ['basketball', 'ball'] } },
+      { key: 'tennisball', label: 'Tenis', category: 'Olahraga', icon: tennisballOutline, keywords: { id: ['tenis', 'raket'], en: ['tennis', 'racket'] } },
+      { key: 'flame', label: 'Semangat', category: 'Olahraga', icon: flameOutline, keywords: { id: ['semangat', 'api', 'motivasi'], en: ['flame', 'fire', 'streak'] } },
+      { key: 'footsteps', label: 'Langkah', category: 'Olahraga', icon: footstepsOutline, keywords: { id: ['langkah', 'jejak', 'lari'], en: ['steps', 'footprint', 'running'] } },
+      { key: 'stopwatch', label: 'Stopwatch', category: 'Olahraga', icon: stopwatchOutline, keywords: { id: ['durasi', 'waktu'], en: ['stopwatch', 'duration'] } },
     ],
   },
   {
     name: 'Makanan',
     icons: [
-      { key: 'restaurant', label: 'Makan', category: 'Makanan', icon: restaurantOutline },
-      { key: 'cafe', label: 'Kopi', category: 'Makanan', icon: cafeOutline },
-      { key: 'pint', label: 'Minuman', category: 'Makanan', icon: pintOutline },
-      { key: 'fast-food', label: 'Cepat saji', category: 'Makanan', icon: fastFoodOutline },
-      { key: 'pizza', label: 'Pizza', category: 'Makanan', icon: pizzaOutline },
-      { key: 'ice-cream', label: 'Es krim', category: 'Makanan', icon: iceCreamOutline },
-      { key: 'fish', label: 'Ikan', category: 'Makanan', icon: fishOutline },
-      { key: 'egg', label: 'Telur', category: 'Makanan', icon: eggOutline },
-      { key: 'nutrition', label: 'Buah dan sayur', category: 'Makanan', icon: nutritionOutline },
-      { key: 'basket', label: 'Belanja dapur', category: 'Makanan', icon: basketOutline },
+      { key: 'restaurant', label: 'Makan', category: 'Makanan', icon: restaurantOutline, keywords: { id: ['makan', 'sarapan'], en: ['meal', 'breakfast'] } },
+      { key: 'cafe', label: 'Kopi', category: 'Makanan', icon: cafeOutline, keywords: { id: ['kopi', 'teh'], en: ['coffee', 'tea'] } },
+      { key: 'pint', label: 'Minuman', category: 'Makanan', icon: pintOutline, keywords: { id: ['minuman', 'jus'], en: ['beverage', 'juice'] } },
+      { key: 'fast-food', label: 'Cepat saji', category: 'Makanan', icon: fastFoodOutline, keywords: { id: ['cepat saji', 'jajan'], en: ['fast food', 'snack'] } },
+      { key: 'pizza', label: 'Pizza', category: 'Makanan', icon: pizzaOutline, keywords: { id: ['pizza', 'makanan'], en: ['pizza', 'food'] } },
+      { key: 'ice-cream', label: 'Es krim', category: 'Makanan', icon: iceCreamOutline, keywords: { id: ['es krim', 'manis'], en: ['ice cream', 'sweet'] } },
+      { key: 'fish', label: 'Ikan', category: 'Makanan', icon: fishOutline, keywords: { id: ['ikan', 'protein'], en: ['fish', 'protein'] } },
+      { key: 'egg', label: 'Telur', category: 'Makanan', icon: eggOutline, keywords: { id: ['telur', 'sarapan'], en: ['egg', 'breakfast'] } },
+      { key: 'nutrition', label: 'Buah dan sayur', category: 'Makanan', icon: nutritionOutline, keywords: { id: ['buah', 'sayur', 'gizi'], en: ['fruit', 'vegetable', 'nutrition'] } },
+      { key: 'basket', label: 'Belanja dapur', category: 'Makanan', icon: basketOutline, keywords: { id: ['belanja dapur', 'pasar'], en: ['grocery', 'market'] } },
     ],
   },
   {
     name: 'Belajar',
     icons: [
-      { key: 'book', label: 'Membaca', category: 'Belajar', icon: bookOutline },
-      { key: 'library', label: 'Perpustakaan', category: 'Belajar', icon: libraryOutline },
-      { key: 'school', label: 'Sekolah', category: 'Belajar', icon: schoolOutline },
-      { key: 'pencil', label: 'Menulis', category: 'Belajar', icon: pencilOutline },
-      { key: 'reader', label: 'Catatan bacaan', category: 'Belajar', icon: readerOutline },
-      { key: 'language', label: 'Bahasa', category: 'Belajar', icon: languageOutline },
-      { key: 'bulb', label: 'Ide', category: 'Belajar', icon: bulbOutline },
-      { key: 'calculator', label: 'Berhitung', category: 'Belajar', icon: calculatorOutline },
-      { key: 'flask', label: 'Sains', category: 'Belajar', icon: flaskOutline },
-      { key: 'newspaper', label: 'Berita', category: 'Belajar', icon: newspaperOutline },
+      { key: 'book', label: 'Membaca', category: 'Belajar', icon: bookOutline, keywords: { id: ['buku', 'membaca'], en: ['book', 'reading'] } },
+      { key: 'library', label: 'Perpustakaan', category: 'Belajar', icon: libraryOutline, keywords: { id: ['perpustakaan', 'koleksi'], en: ['library', 'books'] } },
+      { key: 'school', label: 'Sekolah', category: 'Belajar', icon: schoolOutline, keywords: { id: ['sekolah', 'kuliah', 'belajar'], en: ['school', 'college', 'study'] } },
+      { key: 'pencil', label: 'Menulis', category: 'Belajar', icon: pencilOutline, keywords: { id: ['menulis', 'catat'], en: ['writing', 'pencil'] } },
+      { key: 'reader', label: 'Catatan bacaan', category: 'Belajar', icon: readerOutline, keywords: { id: ['catatan', 'ringkasan'], en: ['notes', 'summary'] } },
+      { key: 'language', label: 'Bahasa', category: 'Belajar', icon: languageOutline, keywords: { id: ['bahasa', 'terjemah'], en: ['language', 'translate'] } },
+      { key: 'bulb', label: 'Ide', category: 'Belajar', icon: bulbOutline, keywords: { id: ['ide', 'inspirasi'], en: ['idea', 'inspiration'] } },
+      { key: 'calculator', label: 'Berhitung', category: 'Belajar', icon: calculatorOutline, keywords: { id: ['hitung', 'matematika'], en: ['calculate', 'math'] } },
+      { key: 'flask', label: 'Sains', category: 'Belajar', icon: flaskOutline, keywords: { id: ['sains', 'riset'], en: ['science', 'research'] } },
+      { key: 'newspaper', label: 'Berita', category: 'Belajar', icon: newspaperOutline, keywords: { id: ['berita', 'koran'], en: ['news', 'newspaper'] } },
     ],
   },
   {
     name: 'Kerja',
     icons: [
-      { key: 'briefcase', label: 'Kerja', category: 'Kerja', icon: briefcaseOutline },
-      { key: 'laptop', label: 'Laptop', category: 'Kerja', icon: laptopOutline },
-      { key: 'code-slash', label: 'Ngoding', category: 'Kerja', icon: codeSlashOutline },
-      { key: 'terminal', label: 'Terminal', category: 'Kerja', icon: terminalOutline },
-      { key: 'mail', label: 'Email', category: 'Kerja', icon: mailOutline },
-      { key: 'calendar', label: 'Jadwal', category: 'Kerja', icon: calendarOutline },
-      { key: 'checkbox', label: 'Tugas', category: 'Kerja', icon: checkboxOutline },
-      { key: 'clipboard', label: 'Daftar kerja', category: 'Kerja', icon: clipboardOutline },
-      { key: 'time', label: 'Waktu', category: 'Kerja', icon: timeOutline },
-      { key: 'rocket', label: 'Proyek', category: 'Kerja', icon: rocketOutline },
+      { key: 'briefcase', label: 'Kerja', category: 'Kerja', icon: briefcaseOutline, keywords: { id: ['kerja', 'kantor'], en: ['work', 'office'] } },
+      { key: 'laptop', label: 'Laptop', category: 'Kerja', icon: laptopOutline, keywords: { id: ['laptop', 'komputer'], en: ['laptop', 'computer'] } },
+      { key: 'code-slash', label: 'Ngoding', category: 'Kerja', icon: codeSlashOutline, keywords: { id: ['ngoding', 'program'], en: ['coding', 'programming'] } },
+      { key: 'terminal', label: 'Terminal', category: 'Kerja', icon: terminalOutline, keywords: { id: ['terminal', 'perintah'], en: ['terminal', 'command'] } },
+      { key: 'mail', label: 'Email', category: 'Kerja', icon: mailOutline, keywords: { id: ['email', 'surat'], en: ['email', 'inbox'] } },
+      { key: 'calendar', label: 'Jadwal', category: 'Kerja', icon: calendarOutline, keywords: { id: ['jadwal', 'kalender'], en: ['schedule', 'calendar'] } },
+      { key: 'checkbox', label: 'Tugas', category: 'Kerja', icon: checkboxOutline, keywords: { id: ['tugas', 'selesai'], en: ['task', 'done'] } },
+      { key: 'clipboard', label: 'Daftar kerja', category: 'Kerja', icon: clipboardOutline, keywords: { id: ['daftar', 'rencana kerja'], en: ['list', 'plan'] } },
+      { key: 'time', label: 'Waktu', category: 'Kerja', icon: timeOutline, keywords: { id: ['waktu', 'disiplin'], en: ['time', 'clock'] } },
+      { key: 'rocket', label: 'Proyek', category: 'Kerja', icon: rocketOutline, keywords: { id: ['proyek', 'target'], en: ['project', 'launch'] } },
     ],
   },
   {
     name: 'Pikiran',
     icons: [
-      { key: 'bed', label: 'Tidur', category: 'Pikiran', icon: bedOutline },
-      { key: 'moon', label: 'Malam', category: 'Pikiran', icon: moonOutline },
-      { key: 'sunny', label: 'Bangun pagi', category: 'Pikiran', icon: sunnyOutline },
-      { key: 'alarm', label: 'Alarm', category: 'Pikiran', icon: alarmOutline },
-      { key: 'happy', label: 'Suasana hati', category: 'Pikiran', icon: happyOutline },
-      { key: 'flower', label: 'Meditasi', category: 'Pikiran', icon: flowerOutline },
-      { key: 'journal', label: 'Jurnal', category: 'Pikiran', icon: journalOutline },
-      { key: 'headset', label: 'Audio tenang', category: 'Pikiran', icon: headsetOutline },
-      { key: 'sparkles', label: 'Syukur', category: 'Pikiran', icon: sparklesOutline },
-      { key: 'glasses', label: 'Istirahat mata', category: 'Pikiran', icon: glassesOutline },
+      { key: 'bed', label: 'Tidur', category: 'Pikiran', icon: bedOutline, keywords: { id: ['tidur', 'istirahat'], en: ['sleep', 'rest'] } },
+      { key: 'moon', label: 'Malam', category: 'Pikiran', icon: moonOutline, keywords: { id: ['malam', 'tidur awal'], en: ['night', 'bedtime'] } },
+      { key: 'sunny', label: 'Bangun pagi', category: 'Pikiran', icon: sunnyOutline, keywords: { id: ['pagi', 'bangun'], en: ['morning', 'sun'] } },
+      { key: 'alarm', label: 'Alarm', category: 'Pikiran', icon: alarmOutline, keywords: { id: ['alarm', 'pengingat'], en: ['alarm', 'reminder'] } },
+      { key: 'happy', label: 'Suasana hati', category: 'Pikiran', icon: happyOutline, keywords: { id: ['senang', 'suasana hati'], en: ['happy', 'mood'] } },
+      { key: 'flower', label: 'Meditasi', category: 'Pikiran', icon: flowerOutline, keywords: { id: ['meditasi', 'tenang'], en: ['meditation', 'calm'] } },
+      { key: 'journal', label: 'Jurnal', category: 'Pikiran', icon: journalOutline, keywords: { id: ['jurnal', 'refleksi'], en: ['journal', 'reflection'] } },
+      { key: 'headset', label: 'Audio tenang', category: 'Pikiran', icon: headsetOutline, keywords: { id: ['dengar', 'podcast'], en: ['listen', 'podcast'] } },
+      { key: 'sparkles', label: 'Syukur', category: 'Pikiran', icon: sparklesOutline, keywords: { id: ['syukur', 'spesial'], en: ['gratitude', 'special'] } },
+      { key: 'glasses', label: 'Istirahat mata', category: 'Pikiran', icon: glassesOutline, keywords: { id: ['kacamata', 'istirahat mata'], en: ['glasses', 'eye rest'] } },
     ],
   },
   {
     name: 'Keuangan',
     icons: [
-      { key: 'wallet', label: 'Dompet', category: 'Keuangan', icon: walletOutline },
-      { key: 'cash', label: 'Uang tunai', category: 'Keuangan', icon: cashOutline },
-      { key: 'card', label: 'Kartu', category: 'Keuangan', icon: cardOutline },
-      { key: 'trending-up', label: 'Investasi', category: 'Keuangan', icon: trendingUpOutline },
-      { key: 'bar-chart', label: 'Laporan', category: 'Keuangan', icon: barChartOutline },
-      { key: 'pie-chart', label: 'Anggaran', category: 'Keuangan', icon: pieChartOutline },
-      { key: 'cart', label: 'Belanja', category: 'Keuangan', icon: cartOutline },
-      { key: 'pricetag', label: 'Harga', category: 'Keuangan', icon: pricetagOutline },
-      { key: 'gift', label: 'Hadiah', category: 'Keuangan', icon: giftOutline },
-      { key: 'diamond', label: 'Impian', category: 'Keuangan', icon: diamondOutline },
+      { key: 'wallet', label: 'Dompet', category: 'Keuangan', icon: walletOutline, keywords: { id: ['dompet', 'keuangan'], en: ['wallet', 'finance'] } },
+      { key: 'cash', label: 'Uang tunai', category: 'Keuangan', icon: cashOutline, keywords: { id: ['uang', 'menabung'], en: ['money', 'saving'] } },
+      { key: 'card', label: 'Kartu', category: 'Keuangan', icon: cardOutline, keywords: { id: ['kartu', 'bayar'], en: ['card', 'payment'] } },
+      { key: 'trending-up', label: 'Investasi', category: 'Keuangan', icon: trendingUpOutline, keywords: { id: ['investasi', 'tumbuh'], en: ['investment', 'growth'] } },
+      { key: 'bar-chart', label: 'Laporan', category: 'Keuangan', icon: barChartOutline, keywords: { id: ['laporan', 'grafik'], en: ['report', 'chart'] } },
+      { key: 'pie-chart', label: 'Anggaran', category: 'Keuangan', icon: pieChartOutline, keywords: { id: ['anggaran', 'diagram'], en: ['budget', 'pie chart'] } },
+      { key: 'cart', label: 'Belanja', category: 'Keuangan', icon: cartOutline, keywords: { id: ['belanja', 'keranjang'], en: ['shopping', 'cart'] } },
+      { key: 'pricetag', label: 'Harga', category: 'Keuangan', icon: pricetagOutline, keywords: { id: ['harga', 'diskon'], en: ['price', 'discount'] } },
+      { key: 'gift', label: 'Hadiah', category: 'Keuangan', icon: giftOutline, keywords: { id: ['hadiah', 'sedekah'], en: ['gift', 'giving'] } },
+      { key: 'diamond', label: 'Impian', category: 'Keuangan', icon: diamondOutline, keywords: { id: ['impian', 'berharga'], en: ['dream', 'valuable'] } },
     ],
   },
   {
     name: 'Rumah',
     icons: [
-      { key: 'home', label: 'Rumah', category: 'Rumah', icon: homeOutline },
-      { key: 'trash', label: 'Buang sampah', category: 'Rumah', icon: trashOutline },
-      { key: 'shirt', label: 'Cucian', category: 'Rumah', icon: shirtOutline },
-      { key: 'construct', label: 'Perbaikan', category: 'Rumah', icon: constructOutline },
-      { key: 'hammer', label: 'Pertukangan', category: 'Rumah', icon: hammerOutline },
-      { key: 'brush', label: 'Bersih-bersih', category: 'Rumah', icon: brushOutline },
-      { key: 'key', label: 'Kunci', category: 'Rumah', icon: keyOutline },
-      { key: 'cut', label: 'Potong rambut', category: 'Rumah', icon: cutOutline },
-      { key: 'paw', label: 'Hewan peliharaan', category: 'Rumah', icon: pawOutline },
-      { key: 'rose', label: 'Tanaman', category: 'Rumah', icon: roseOutline },
+      { key: 'home', label: 'Rumah', category: 'Rumah', icon: homeOutline, keywords: { id: ['rumah', 'keluarga'], en: ['home', 'house'] } },
+      { key: 'trash', label: 'Buang sampah', category: 'Rumah', icon: trashOutline, keywords: { id: ['sampah', 'buang'], en: ['trash', 'garbage'] } },
+      { key: 'shirt', label: 'Cucian', category: 'Rumah', icon: shirtOutline, keywords: { id: ['cucian', 'setrika'], en: ['laundry', 'ironing'] } },
+      { key: 'construct', label: 'Perbaikan', category: 'Rumah', icon: constructOutline, keywords: { id: ['perbaikan', 'servis'], en: ['repair', 'tools'] } },
+      { key: 'hammer', label: 'Pertukangan', category: 'Rumah', icon: hammerOutline, keywords: { id: ['pertukangan', 'palu'], en: ['carpentry', 'hammer'] } },
+      { key: 'brush', label: 'Bersih-bersih', category: 'Rumah', icon: brushOutline, keywords: { id: ['bersih', 'sapu'], en: ['cleaning', 'sweep'] } },
+      { key: 'key', label: 'Kunci', category: 'Rumah', icon: keyOutline, keywords: { id: ['kunci', 'keamanan'], en: ['key', 'security'] } },
+      { key: 'cut', label: 'Potong rambut', category: 'Rumah', icon: cutOutline, keywords: { id: ['gunting', 'potong rambut'], en: ['scissors', 'haircut'] } },
+      { key: 'paw', label: 'Hewan peliharaan', category: 'Rumah', icon: pawOutline, keywords: { id: ['hewan', 'kucing', 'anjing'], en: ['pet', 'cat', 'dog'] } },
+      { key: 'rose', label: 'Tanaman', category: 'Rumah', icon: roseOutline, keywords: { id: ['tanaman', 'kebun'], en: ['plant', 'garden'] } },
     ],
   },
   {
     name: 'Sosial & Digital',
     icons: [
-      { key: 'people', label: 'Keluarga', category: 'Sosial & Digital', icon: peopleOutline },
-      { key: 'person', label: 'Diri sendiri', category: 'Sosial & Digital', icon: personOutline },
-      { key: 'call', label: 'Telepon', category: 'Sosial & Digital', icon: callOutline },
-      { key: 'chatbubbles', label: 'Obrolan', category: 'Sosial & Digital', icon: chatbubblesOutline },
-      { key: 'hand-left', label: 'Menahan diri', category: 'Sosial & Digital', icon: handLeftOutline },
-      { key: 'thumbs-up', label: 'Apresiasi', category: 'Sosial & Digital', icon: thumbsUpOutline },
-      { key: 'phone-portrait', label: 'Ponsel', category: 'Sosial & Digital', icon: phonePortraitOutline },
-      { key: 'notifications-off', label: 'Tanpa notifikasi', category: 'Sosial & Digital', icon: notificationsOffOutline },
-      { key: 'power', label: 'Matikan layar', category: 'Sosial & Digital', icon: powerOutline },
-      { key: 'shield-checkmark', label: 'Komitmen', category: 'Sosial & Digital', icon: shieldCheckmarkOutline },
+      { key: 'people', label: 'Keluarga', category: 'Sosial & Digital', icon: peopleOutline, keywords: { id: ['keluarga', 'teman'], en: ['family', 'friends'] } },
+      { key: 'person', label: 'Diri sendiri', category: 'Sosial & Digital', icon: personOutline, keywords: { id: ['diri sendiri', 'pribadi'], en: ['self', 'personal'] } },
+      { key: 'call', label: 'Telepon', category: 'Sosial & Digital', icon: callOutline, keywords: { id: ['telepon', 'hubungi'], en: ['call', 'phone'] } },
+      { key: 'chatbubbles', label: 'Obrolan', category: 'Sosial & Digital', icon: chatbubblesOutline, keywords: { id: ['obrolan', 'diskusi'], en: ['chat', 'discussion'] } },
+      { key: 'hand-left', label: 'Menahan diri', category: 'Sosial & Digital', icon: handLeftOutline, keywords: { id: ['menahan diri', 'berhenti'], en: ['restraint', 'quit'] } },
+      { key: 'thumbs-up', label: 'Apresiasi', category: 'Sosial & Digital', icon: thumbsUpOutline, keywords: { id: ['apresiasi', 'pujian'], en: ['appreciation', 'praise'] } },
+      { key: 'phone-portrait', label: 'Ponsel', category: 'Sosial & Digital', icon: phonePortraitOutline, keywords: { id: ['hp', 'ponsel'], en: ['phone', 'mobile'] } },
+      { key: 'notifications-off', label: 'Tanpa notifikasi', category: 'Sosial & Digital', icon: notificationsOffOutline, keywords: { id: ['senyap', 'tanpa notifikasi'], en: ['mute', 'silent'] } },
+      { key: 'power', label: 'Matikan layar', category: 'Sosial & Digital', icon: powerOutline, keywords: { id: ['matikan layar', 'detoks'], en: ['power off', 'detox'] } },
+      { key: 'shield-checkmark', label: 'Komitmen', category: 'Sosial & Digital', icon: shieldCheckmarkOutline, keywords: { id: ['komitmen', 'janji'], en: ['commitment', 'promise'] } },
     ],
   },
   {
     name: 'Hobi & Alam',
     icons: [
-      { key: 'musical-notes', label: 'Musik', category: 'Hobi & Alam', icon: musicalNotesOutline },
-      { key: 'mic', label: 'Latihan bicara', category: 'Hobi & Alam', icon: micOutline },
-      { key: 'camera', label: 'Foto', category: 'Hobi & Alam', icon: cameraOutline },
-      { key: 'color-palette', label: 'Menggambar', category: 'Hobi & Alam', icon: colorPaletteOutline },
-      { key: 'game-controller', label: 'Game', category: 'Hobi & Alam', icon: gameControllerOutline },
-      { key: 'film', label: 'Film', category: 'Hobi & Alam', icon: filmOutline },
-      { key: 'leaf', label: 'Alam', category: 'Hobi & Alam', icon: leafOutline },
-      { key: 'earth', label: 'Lingkungan', category: 'Hobi & Alam', icon: earthOutline },
-      { key: 'airplane', label: 'Perjalanan', category: 'Hobi & Alam', icon: airplaneOutline },
-      { key: 'compass', label: 'Petualangan', category: 'Hobi & Alam', icon: compassOutline },
+      { key: 'musical-notes', label: 'Musik', category: 'Hobi & Alam', icon: musicalNotesOutline, keywords: { id: ['musik', 'lagu'], en: ['music', 'song'] } },
+      { key: 'mic', label: 'Latihan bicara', category: 'Hobi & Alam', icon: micOutline, keywords: { id: ['pidato', 'latihan bicara'], en: ['speech', 'speaking'] } },
+      { key: 'camera', label: 'Foto', category: 'Hobi & Alam', icon: cameraOutline, keywords: { id: ['foto', 'kamera'], en: ['photo', 'camera'] } },
+      { key: 'color-palette', label: 'Menggambar', category: 'Hobi & Alam', icon: colorPaletteOutline, keywords: { id: ['menggambar', 'melukis'], en: ['drawing', 'painting'] } },
+      { key: 'game-controller', label: 'Game', category: 'Hobi & Alam', icon: gameControllerOutline, keywords: { id: ['game', 'bermain'], en: ['game', 'gaming'] } },
+      { key: 'film', label: 'Film', category: 'Hobi & Alam', icon: filmOutline, keywords: { id: ['film', 'nonton'], en: ['movie', 'watch'] } },
+      { key: 'leaf', label: 'Alam', category: 'Hobi & Alam', icon: leafOutline, keywords: { id: ['alam', 'daun'], en: ['nature', 'leaf'] } },
+      { key: 'earth', label: 'Lingkungan', category: 'Hobi & Alam', icon: earthOutline, keywords: { id: ['bumi', 'lingkungan'], en: ['earth', 'environment'] } },
+      { key: 'airplane', label: 'Perjalanan', category: 'Hobi & Alam', icon: airplaneOutline, keywords: { id: ['perjalanan', 'liburan'], en: ['travel', 'holiday'] } },
+      { key: 'compass', label: 'Petualangan', category: 'Hobi & Alam', icon: compassOutline, keywords: { id: ['petualangan', 'arah'], en: ['adventure', 'direction'] } },
     ],
   },
 ];
@@ -303,6 +309,35 @@ export function getHabitIconSrc(key: string): string {
 export function getHabitIconLabel(key: string): string {
   const normalized = normalizeHabitIconKey(key);
   return HABIT_ICONS.find((item) => item.key === normalized)?.label ?? 'Ikon';
+}
+
+/**
+ * Mencari ikon berdasarkan keywords.id, keywords.en, label, dan nama kategori (PRD v1.3.0 bagian 3.5).
+ * Cocok sebagian, tidak membedakan huruf besar/kecil, spasi awal/akhir diabaikan.
+ * Untuk banyak kata, semua kata harus cocok.
+ */
+export function filterHabitIconCategories(query: string): readonly HabitIconCategory[] {
+  const tokens = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (tokens.length === 0) return HABIT_ICON_CATEGORIES;
+
+  return HABIT_ICON_CATEGORIES.map((category) => {
+    const categoryLower = category.name.toLowerCase();
+    const icons = category.icons.filter((item) => {
+      const fields = [
+        categoryLower,
+        item.label.toLowerCase(),
+        ...item.keywords.id.map((kw) => kw.toLowerCase()),
+        ...item.keywords.en.map((kw) => kw.toLowerCase()),
+      ];
+      return tokens.every((token) => fields.some((field) => field.includes(token)));
+    });
+    return { name: category.name, icons };
+  }).filter((cat) => cat.icons.length > 0);
 }
 
 export interface HabitColorOption {

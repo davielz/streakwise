@@ -380,6 +380,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             <button
               type="button"
               className="sw-icon-trigger"
+              aria-label={`Pilih ikon (${getHabitIconLabel(form.icon)})`}
               onClick={() => setIsIconPickerOpen(true)}
             >
               <span
@@ -392,12 +393,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
               >
                 <IonIcon icon={getHabitIconSrc(form.icon)} />
               </span>
-              <span className="sw-icon-trigger-meta">
-                <span className="sw-icon-trigger-name">
-                  {getHabitIconLabel(form.icon)}
-                </span>
-                <span className="sw-caption">Pilih ikon</span>
-              </span>
+              <span className="sw-icon-trigger-text">Pilih ikon</span>
             </button>
           </div>
 
