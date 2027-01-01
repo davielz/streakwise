@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { useT } from '../i18n';
 import type { DailySummary } from '../services/progress';
 
 interface DailyMountainCardProps {
@@ -12,6 +13,7 @@ const DailyMountainCard: React.FC<DailyMountainCardProps> = ({
   summary,
   holdSunRise = false,
 }) => {
+  const tr = useT();
   const clipId = useId();
   const translateY = (1 - summary.ratio) * 110;
   const showSun = summary.isAllDone && !holdSunRise;
@@ -19,7 +21,7 @@ const DailyMountainCard: React.FC<DailyMountainCardProps> = ({
   return (
     <section
       className={`sw-hero-card${showSun ? ' is-done' : ''}`}
-      aria-label="Ringkasan progres harian"
+      aria-label={tr.dailyMountain.ariaLabel}
     >
       <div className="sw-hero-header">
         {summary.title && (

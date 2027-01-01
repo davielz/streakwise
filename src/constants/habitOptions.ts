@@ -100,6 +100,7 @@ import {
   walletOutline,
   waterOutline,
 } from 'ionicons/icons';
+import { t, type Lang } from '../i18n';
 import type { HabitColorKey, WeekdayNumber } from '../types/habit';
 
 export interface HabitIconKeywords {
@@ -306,9 +307,39 @@ export function getHabitIconSrc(key: string): string {
   return HABIT_ICON_MAP[key] ?? HABIT_ICON_MAP[normalizeHabitIconKey(key)] ?? flameOutline;
 }
 
-export function getHabitIconLabel(key: string): string {
+export function getHabitIconLabel(key: string, lang: Lang = 'id'): string {
   const normalized = normalizeHabitIconKey(key);
-  return HABIT_ICONS.find((item) => item.key === normalized)?.label ?? 'Ikon';
+  const found = HABIT_ICONS.find((item) => item.key === normalized);
+  if (!found) return t(lang).iconPicker.fallbackLabel;
+  if (lang === 'en') {
+    const firstKw = found.keywords.en[0];
+    if (firstKw) {
+      return firstKw.charAt(0).toUpperCase() + firstKw.slice(1);
+    }
+  }
+  return found.label;
+}
+
+export function getHabitIconCategoryLabel(
+  categoryName: string,
+  lang: Lang = 'id',
+): string {
+  return t(lang).iconPicker.categories[categoryName] ?? categoryName;
+}
+
+export function getHabitColorLabel(key: HabitColorKey, lang: Lang = 'id'): string {
+  return t(lang).colors[key] ?? HABIT_COLOR_MAP[key]?.label ?? key;
+}
+
+export function formatUnitDisplay(
+  unit: string | null | undefined,
+  target = 2,
+  lang: Lang = 'id',
+): string {
+  if (!unit) return '';
+  if (lang === 'id') return unit;
+  const formatter = t(lang).presetUnits[unit];
+  return formatter ? formatter(target) : unit;
 }
 
 /**
@@ -453,11 +484,14 @@ export const REMINDER_OFFSET_OPTIONS: readonly ReminderOffsetOption[] = [
   { value: 60, label: '1 jam sebelumnya' },
 ];
 
-export function formatReminderOffsetLabel(offsetMin: number): string {
-  return (
-    REMINDER_OFFSET_OPTIONS.find((o) => o.value === offsetMin)?.label ??
-    'Tepat waktu'
-  );
+export function formatReminderOffsetLabel(
+  offsetMin: number,
+  lang: Lang = 'id',
+): string {
+  const dict = t(lang).reminderOffsets;
+  if (offsetMin === 60) return dict.oneHourBefore;
+  if (offsetMin > 0) return dict.minutesBefore(offsetMin);
+  return dict.atTime;
 }
 
 export function formatTimeDisplayId(hhmm: string): string {

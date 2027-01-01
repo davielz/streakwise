@@ -5,6 +5,8 @@ import {
   checkmarkOutline,
   chevronForwardOutline,
 } from 'ionicons/icons';
+import { formatUnitDisplay } from '../constants/habitOptions';
+import { useLang, useT } from '../i18n';
 import { resolveCustomUnitInput } from '../services/habitForm';
 
 interface IonBackButtonEvent extends Event {
@@ -35,6 +37,8 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
   onSelect,
   onClose,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const [mode, setMode] = useState<'list' | 'custom'>('list');
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +113,7 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
 
   const handleApplyCustom = (event: React.FormEvent) => {
     event.preventDefault();
-    const res = resolveCustomUnitInput(draft, availableUnits);
+    const res = resolveCustomUnitInput(draft, availableUnits, lang);
     if (!res.ok) {
       setError(res.error);
       return;
@@ -137,7 +141,7 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
       >
         {mode === 'list' ? (
           <>
-            <h2 className="sw-unit-sheet-title">Pilih satuan</h2>
+            <h2 className="sw-unit-sheet-title">{tr.unitPicker.title}</h2>
             <div className="sw-unit-sheet-list" role="list">
               {availableUnits.map((unit) => {
                 const isSelected = selectedUnit === unit;
@@ -153,7 +157,9 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
                       onClose();
                     }}
                   >
-                    <span className="sw-unit-sheet-row-label">{unit}</span>
+                    <span className="sw-unit-sheet-row-label">
+                      {formatUnitDisplay(unit, 2, lang)}
+                    </span>
                     {isSelected && (
                       <IonIcon
                         icon={checkmarkOutline}
@@ -170,7 +176,7 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
                 className="sw-unit-sheet-row"
                 onClick={handleOpenCustom}
               >
-                <span className="sw-unit-sheet-row-label">Custom</span>
+                <span className="sw-unit-sheet-row-label">{tr.common.custom}</span>
                 <IonIcon
                   icon={chevronForwardOutline}
                   className="sw-unit-sheet-chevron"
@@ -185,7 +191,7 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
               <button
                 type="button"
                 className="sw-unit-back-btn"
-                aria-label="Kembali ke daftar satuan"
+                aria-label={tr.unitPicker.backAria}
                 onClick={() => {
                   setMode('list');
                   setError(null);
@@ -193,12 +199,12 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
               >
                 <IonIcon icon={arrowBackOutline} aria-hidden="true" />
               </button>
-              <h2 className="sw-unit-sheet-title">Custom</h2>
+              <h2 className="sw-unit-sheet-title">{tr.common.custom}</h2>
             </div>
 
             <div className="sw-field">
               <label htmlFor="unit-custom-input" className="sw-label">
-                Nama satuan
+                {tr.unitPicker.customLabel}
               </label>
               <input
                 ref={inputRef}
@@ -206,7 +212,7 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
                 type="text"
                 maxLength={12}
                 className={`sw-input${error ? ' is-invalid' : ''}`}
-                placeholder="1–12 karakter (mis. gelas)"
+                placeholder={tr.unitPicker.customPlaceholder}
                 value={draft}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? 'unit-custom-error' : undefined}
@@ -229,7 +235,7 @@ const UnitPickerSheet: React.FC<UnitPickerSheetProps> = ({
               color="primary"
               className="sw-unit-sheet-submit"
             >
-              Gunakan
+              {tr.common.use}
             </IonButton>
           </form>
         )}

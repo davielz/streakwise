@@ -12,8 +12,11 @@ import {
 import { closeOutline, searchOutline } from 'ionicons/icons';
 import {
   filterHabitIconCategories,
+  getHabitIconCategoryLabel,
+  getHabitIconLabel,
   normalizeHabitIconKey,
 } from '../constants/habitOptions';
+import { useLang, useT } from '../i18n';
 
 interface IonBackButtonEvent extends Event {
   detail: {
@@ -41,6 +44,8 @@ const IconPickerModal: React.FC<IconPickerModalProps> = ({
   onSelect,
   onClose,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const [query, setQuery] = useState('');
   const selectedBtnRef = useRef<HTMLButtonElement | null>(null);
   const normalizedSelected = normalizeHabitIconKey(selectedKey);
@@ -84,12 +89,12 @@ const IconPickerModal: React.FC<IconPickerModalProps> = ({
     >
       <IonHeader className="ion-no-border">
         <IonToolbar>
-          <IonTitle>Pilih ikon</IonTitle>
+          <IonTitle>{tr.iconPicker.title}</IonTitle>
           <IonButtons slot="end">
             <IonButton
               type="button"
               className="sw-icon-btn"
-              aria-label="Tutup pemilih ikon"
+              aria-label={tr.iconPicker.closeAria}
               onClick={onClose}
             >
               <IonIcon slot="icon-only" icon={closeOutline} aria-hidden="true" />
@@ -105,8 +110,8 @@ const IconPickerModal: React.FC<IconPickerModalProps> = ({
           <input
             type="search"
             className="sw-input sw-icon-picker-search"
-            placeholder="Cari ikon"
-            aria-label="Cari ikon"
+            placeholder={tr.iconPicker.searchPlaceholder}
+            aria-label={tr.iconPicker.searchPlaceholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -116,11 +121,13 @@ const IconPickerModal: React.FC<IconPickerModalProps> = ({
       <IonContent fullscreen>
         <div className="sw-icon-picker-body">
           {filteredCategories.length === 0 ? (
-            <p className="sw-icon-picker-empty">Ikon tidak ditemukan</p>
+            <p className="sw-icon-picker-empty">{tr.iconPicker.empty}</p>
           ) : (
             filteredCategories.map((category) => (
               <section key={category.name} className="sw-icon-picker-section">
-                <h2 className="sw-icon-picker-heading">{category.name}</h2>
+                <h2 className="sw-icon-picker-heading">
+                  {getHabitIconCategoryLabel(category.name, lang)}
+                </h2>
                 <div className="sw-icon-picker-grid">
                   {category.icons.map((opt) => {
                     const isSelected = normalizedSelected === opt.key;
@@ -139,7 +146,7 @@ const IconPickerModal: React.FC<IconPickerModalProps> = ({
                               }
                             : undefined
                         }
-                        aria-label={opt.label}
+                        aria-label={getHabitIconLabel(opt.key, lang)}
                         aria-pressed={isSelected}
                         onClick={() => {
                           onSelect(opt.key);

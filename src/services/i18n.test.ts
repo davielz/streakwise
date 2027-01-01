@@ -16,6 +16,19 @@ import {
   getShortMonthLabel,
 } from '../utils/date';
 import {
+  formatReminderOffsetLabel,
+  formatUnitDisplay,
+  getHabitColorLabel,
+  getHabitIconCategoryLabel,
+  getHabitIconLabel,
+} from '../constants/habitOptions';
+import {
+  createEmptyHabitForm,
+  formatFrequencySummary,
+  resolveCustomUnitInput,
+  validateHabitForm,
+} from './habitForm';
+import {
   formatCheckModeLabel,
   formatGoalSummary,
   formatGoalValue,
@@ -161,5 +174,57 @@ describe('localized formatting (PRD 4.7)', () => {
     expect(last7En[6].fullLabel).toBe('Today, Monday, Dec 28, 2026');
     expect(last7Id[6].dayShort).toBe('Sen');
     expect(last7En[6].dayShort).toBe('Mon');
+  });
+
+  it('localizes preset unit display, icon labels, colors, categories, reminder offsets, and form messages', () => {
+    // Preset unit display (singular when target === 1 in EN)
+    expect(formatUnitDisplay('kali', 1, 'id')).toBe('kali');
+    expect(formatUnitDisplay('kali', 1, 'en')).toBe('time');
+    expect(formatUnitDisplay('kali', 3, 'en')).toBe('times');
+    expect(formatUnitDisplay('menit', 1, 'en')).toBe('minute');
+    expect(formatUnitDisplay('menit', 15, 'en')).toBe('minutes');
+    expect(formatUnitDisplay('jam', 1, 'en')).toBe('hour');
+    expect(formatUnitDisplay('langkah', 5000, 'en')).toBe('steps');
+    expect(formatUnitDisplay('meter', 100, 'en')).toBe('meters');
+    expect(formatUnitDisplay('km', 5, 'en')).toBe('km');
+    // Custom units stay unchanged
+    expect(formatUnitDisplay('gelas', 8, 'en')).toBe('gelas');
+    expect(formatUnitDisplay('halaman', 10, 'en')).toBe('halaman');
+
+    // Icon aria-label in EN uses first English keyword capitalized
+    expect(getHabitIconLabel('water', 'id')).toBe('Minum air');
+    expect(getHabitIconLabel('water', 'en')).toBe('Water');
+    expect(getHabitIconLabel('code', 'en')).toBe('Coding');
+
+    // Categories, colors, reminder offsets
+    expect(getHabitIconCategoryLabel('Kesehatan', 'en')).toBe('Health');
+    expect(getHabitColorLabel('orange', 'en')).toBe('Orange');
+    expect(formatReminderOffsetLabel(0, 'en')).toBe('On time');
+    expect(formatReminderOffsetLabel(5, 'en')).toBe('5 minutes before');
+    expect(formatReminderOffsetLabel(60, 'en')).toBe('1 hour before');
+
+    // Frequency summary
+    expect(
+      formatFrequencySummary(
+        { frequencyType: 'specific_days', daysOfWeek: [1, 3], timesPerWeek: 0 },
+        'en',
+      ),
+    ).toBe('Mon, Wed');
+    expect(
+      formatFrequencySummary(
+        { frequencyType: 'times_per_week', daysOfWeek: [], timesPerWeek: 1 },
+        'en',
+      ),
+    ).toBe('1 time a week');
+
+    // Form validation & custom unit error messages
+    const emptyForm = createEmptyHabitForm('2026-12-28');
+    expect(validateHabitForm(emptyForm, '2026-12-28', 'en').name).toBe(
+      'Habit name is required.',
+    );
+    expect(resolveCustomUnitInput('   ', undefined, 'en')).toEqual({
+      ok: false,
+      error: 'Enter a unit name (1–12 characters).',
+    });
   });
 });

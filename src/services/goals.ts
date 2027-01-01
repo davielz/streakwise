@@ -1,3 +1,4 @@
+import { formatUnitDisplay } from '../constants/habitOptions';
 import { t, type Lang } from '../i18n';
 import type { CheckMode, GoalConfig, GoalHistoryEntry } from '../types/habit';
 
@@ -132,8 +133,9 @@ export function formatGoalSummary(goal: GoalConfig, lang: Lang = 'id'): string {
     return dict.yesNo;
   }
   const unitText = normalizeUnit(goal.unit);
+  const displayUnit = unitText ? formatUnitDisplay(unitText, goal.target, lang) : null;
   const valText = formatGoalValue(goal.target, lang);
-  return dict.perDay(valText, unitText);
+  return dict.perDay(valText, displayUnit);
 }
 
 /**

@@ -8,6 +8,7 @@ import {
 } from '@ionic/react';
 import { addOutline, archiveOutline, settingsOutline } from 'ionicons/icons';
 import streakwiseLogo from '../../assets/logo/streakwise.svg';
+import { useT } from '../i18n';
 
 interface AppHeaderProps {
   onAddHabit?: () => void;
@@ -15,6 +16,7 @@ interface AppHeaderProps {
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({ onAddHabit, children }) => {
+  const tr = useT();
   return (
     <IonHeader translucent={false} className="ion-no-border">
       <IonToolbar>
@@ -31,7 +33,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ onAddHabit, children }) => {
         <IonButtons slot="end">
           <IonButton
             className="sw-icon-btn"
-            aria-label="Tambah habit"
+            aria-label={tr.nav.addHabit}
             disabled={!onAddHabit}
             onClick={onAddHabit}
           >
@@ -39,7 +41,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ onAddHabit, children }) => {
           </IonButton>
           <IonButton
             className="sw-icon-btn"
-            aria-label="Arsip"
+            aria-label={tr.common.archive}
             routerLink="/archive"
             routerDirection="forward"
           >
@@ -47,7 +49,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ onAddHabit, children }) => {
           </IonButton>
           <IonButton
             className="sw-icon-btn"
-            aria-label="Pengaturan"
+            aria-label={tr.common.settings}
             routerLink="/settings"
             routerDirection="forward"
           >

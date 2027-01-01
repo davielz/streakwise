@@ -27,10 +27,14 @@ import {
   PRESET_UNITS,
   REMINDER_OFFSET_OPTIONS,
   WEEKDAYS,
+  formatReminderOffsetLabel,
+  formatUnitDisplay,
   getContrastIconColor,
+  getHabitColorLabel,
   getHabitIconLabel,
   getHabitIconSrc,
 } from '../constants/habitOptions';
+import { useLang, useT } from '../i18n';
 import { requestNotificationPermission } from '../services/notifications';
 import IconPickerModal from './IconPickerModal';
 import SegmentedField from './SegmentedField';
@@ -45,6 +49,7 @@ import {
   habitToFormInput,
   isHabitFormDirty,
   isHabitFormValid,
+  parseTargetInput,
   toGoalConfig,
   validateHabitForm,
 } from '../services/habitForm';
@@ -84,6 +89,8 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const today = useMemo(() => getTodayLocalDate(), [isOpen]);
   const [initialForm, setInitialForm] = useState<HabitFormInput>(() =>
     createEmptyHabitForm(today),
@@ -126,7 +133,10 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     setNotifDeniedMsg(null);
   }, [isOpen, editingHabit, today, availableUnits]);
 
-  const errors = useMemo(() => validateHabitForm(form, today), [form, today]);
+  const errors = useMemo(
+    () => validateHabitForm(form, today, lang),
+    [form, today, lang],
+  );
   const isValid = useMemo(() => isHabitFormValid(form, today), [form, today]);
   const isDirty = useMemo(
     () => isHabitFormDirty(initialForm, form),
@@ -185,7 +195,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
       onClose();
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Gagal menyimpan habit.';
+        err instanceof Error ? err.message : tr.habitForm.saveFailed;
       setSaveError(message);
     } finally {
       setIsSaving(false);
@@ -214,13 +224,12 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           nextGoal,
           currentValue: currentTodayValue,
         });
-        let msg =
-          'Aturan baru berlaku mulai hari ini dan riwayat lama tidak berubah.';
+        let msg = tr.habitForm.goalChangeMsg;
         if (resolution.willLoseTodayValue) {
-          const unitLabel = editingHabit.currentGoal.unit
-            ? ` ${editingHabit.currentGoal.unit}`
+          const unitStr = editingHabit.currentGoal.unit
+            ? ` ${formatUnitDisplay(editingHabit.currentGoal.unit, currentTodayValue, lang)}`
             : '';
-          msg += ` Nilai hari ini (${formatGoalValue(currentTodayValue)}${unitLabel}) akan dihapus.`;
+          msg += ` ${tr.habitForm.goalChangeLoseToday(`${formatGoalValue(currentTodayValue, lang)}${unitStr}`)}`;
         }
         setGoalChangeAlertMsg(msg);
         return;
@@ -287,9 +296,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
     }
     const granted = await requestNotificationPermission();
     if (!granted) {
-      setNotifDeniedMsg(
-        'Izin notifikasi ditolak. Aktifkan di Pengaturan HP > Aplikasi > Streakwise > Notifikasi.',
-      );
+      setNotifDeniedMsg(tr.habitForm.reminderDenied);
       setForm((prev) => ({ ...prev, reminderEnabled: false }));
       return;
     }
@@ -317,10 +324,12 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
         <IonToolbar>
           <IonButtons slot="start">
             <IonButton type="button" onClick={requestClose} disabled={isSaving}>
-              Batal
+              {tr.common.cancel}
             </IonButton>
           </IonButtons>
-          <IonTitle>{editingHabit ? 'Edit habit' : 'Habit baru'}</IonTitle>
+          <IonTitle>
+            {editingHabit ? tr.habitForm.titleEdit : tr.habitForm.titleNew}
+          </IonTitle>
           <IonButtons slot="end">
             <IonButton
               type="button"
@@ -329,7 +338,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
               disabled={!isValid || isSaving}
               onClick={() => void handleSubmit()}
             >
-              Simpan
+              {tr.common.save}
             </IonButton>
           </IonButtons>
         </IonToolbar>
@@ -350,14 +359,15 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           {/* 1. Nama */}
           <div className="sw-field">
             <label htmlFor="habit-name" className="sw-label">
-              Nama <span className="sw-required" aria-hidden="true">*</span>
+              {tr.habitForm.nameLabel}{' '}
+              <span className="sw-required" aria-hidden="true">*</span>
             </label>
             <input
               id="habit-name"
               name="name"
               type="text"
               className={`sw-input${touched.name && errors.name ? ' is-invalid' : ''}`}
-              placeholder="Contoh: Baca 10 halaman"
+              placeholder={tr.habitForm.namePlaceholder}
               value={form.name}
               required
               aria-invalid={touched.name && Boolean(errors.name)}
@@ -375,12 +385,15 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           {/* 2. Ikon (PRD 6.5) */}
           <div className="sw-field">
             <span className="sw-label">
-              Ikon <span className="sw-required" aria-hidden="true">*</span>
+              {tr.habitForm.iconLabel}{' '}
+              <span className="sw-required" aria-hidden="true">*</span>
             </span>
             <button
               type="button"
               className="sw-icon-trigger"
-              aria-label={`Pilih ikon (${getHabitIconLabel(form.icon)})`}
+              aria-label={tr.habitForm.iconPickerTriggerAria(
+                getHabitIconLabel(form.icon, lang),
+              )}
               onClick={() => setIsIconPickerOpen(true)}
             >
               <span
@@ -393,27 +406,31 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
               >
                 <IonIcon icon={getHabitIconSrc(form.icon)} />
               </span>
-              <span className="sw-icon-trigger-text">Pilih ikon</span>
+              <span className="sw-icon-trigger-text">
+                {tr.habitForm.iconPickerTrigger}
+              </span>
             </button>
           </div>
 
           {/* 3. Warna (PRD 6.4: grid 3x6) */}
           <fieldset className="sw-fieldset">
             <legend className="sw-label">
-              Warna <span className="sw-required" aria-hidden="true">*</span>
+              {tr.habitForm.colorLabel}{' '}
+              <span className="sw-required" aria-hidden="true">*</span>
             </legend>
             <div className="sw-color-grid">
               {HABIT_COLORS.map((opt) => {
                 const selected = form.color === opt.key;
                 const checkColor = getContrastIconColor(opt.hex);
+                const colorLabel = getHabitColorLabel(opt.key, lang);
                 return (
                   <button
                     key={opt.key}
                     type="button"
                     className={`sw-color-swatch${selected ? ' is-selected' : ''}`}
-                    aria-label={opt.label}
+                    aria-label={colorLabel}
                     aria-pressed={selected}
-                    title={opt.label}
+                    title={colorLabel}
                     onClick={() => setForm((prev) => ({ ...prev, color: opt.key }))}
                   >
                     <span
@@ -435,14 +452,15 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           {/* 4. Tipe (PRD 6.1 & 6.2) */}
           <fieldset className="sw-fieldset">
             <legend className="sw-label">
-              Tipe <span className="sw-required" aria-hidden="true">*</span>
+              {tr.habitForm.typeLabel}{' '}
+              <span className="sw-required" aria-hidden="true">*</span>
             </legend>
             <SegmentedField<HabitType>
-              ariaLabel="Tipe habit"
+              ariaLabel={tr.habitForm.typeAria}
               value={form.habitType}
               options={[
-                { value: 'yes_no', label: 'Ya/Tidak' },
-                { value: 'count', label: 'Hitungan' },
+                { value: 'yes_no', label: tr.habit.yesNo },
+                { value: 'count', label: tr.habit.count },
               ]}
               onChange={(habitType) =>
                 setForm((prev) => ({ ...prev, habitType }))
@@ -453,7 +471,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
               <div className="sw-form-subpanel">
                 <div className="sw-field">
                   <label htmlFor="habit-target" className="sw-label">
-                    Target harian{' '}
+                    {tr.habit.dailyTarget}{' '}
                     <span className="sw-required" aria-hidden="true">*</span>
                   </label>
                   <input
@@ -462,7 +480,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                     type="text"
                     inputMode="decimal"
                     className={`sw-input${touched.target && errors.target ? ' is-invalid' : ''}`}
-                    placeholder="Contoh: 8 atau 2,5"
+                    placeholder={tr.habitForm.targetPlaceholder}
                     value={form.targetInput}
                     aria-invalid={touched.target && Boolean(errors.target)}
                     aria-describedby={
@@ -493,7 +511,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
                 <div className="sw-field">
                   <span id="habit-unit-label" className="sw-label">
-                    Satuan{' '}
+                    {tr.habit.unit}{' '}
                     <span className="sw-required" aria-hidden="true">*</span>
                   </span>
                   <button
@@ -510,8 +528,12 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   >
                     <span id="habit-unit-value" className="sw-unit-trigger-label">
                       {form.unitOption === CUSTOM_UNIT_OPTION
-                        ? form.customUnit.trim() || 'Pilih satuan'
-                        : form.unitOption}
+                        ? form.customUnit.trim() || tr.habitForm.unitSelectPlaceholder
+                        : formatUnitDisplay(
+                            form.unitOption,
+                            parseTargetInput(form.targetInput) ?? 2,
+                            lang,
+                          )}
                     </span>
                     <IonIcon
                       icon={chevronDownOutline}
@@ -532,13 +554,13 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 </div>
 
                 <fieldset className="sw-fieldset">
-                  <legend className="sw-label">Cara check</legend>
+                  <legend className="sw-label">{tr.habit.checkMode}</legend>
                   <SegmentedField<CheckMode>
-                    ariaLabel="Cara check"
+                    ariaLabel={tr.habit.checkMode}
                     value={form.checkMode}
                     options={[
-                      { value: 'add_one', label: 'Tambah 1' },
-                      { value: 'total', label: 'Input total' },
+                      { value: 'add_one', label: tr.habit.checkModeAddOne },
+                      { value: 'total', label: tr.habit.checkModeTotal },
                     ]}
                     onChange={(checkMode) =>
                       setForm((prev) => ({ ...prev, checkMode }))
@@ -546,8 +568,8 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   />
                   <span className="sw-caption">
                     {form.checkMode === 'total'
-                      ? 'Ketuk tombol check untuk mengisi total harian sekaligus.'
-                      : 'Setiap ketukan menambah 1 menuju target harian.'}
+                      ? tr.habitForm.checkModeHintTotal
+                      : tr.habitForm.checkModeHintAddOne}
                   </span>
                 </fieldset>
               </div>
@@ -557,15 +579,16 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           {/* 5. Frekuensi */}
           <fieldset className="sw-fieldset">
             <legend className="sw-label">
-              Frekuensi <span className="sw-required" aria-hidden="true">*</span>
+              {tr.habitForm.frequencyLabel}{' '}
+              <span className="sw-required" aria-hidden="true">*</span>
             </legend>
             <SegmentedField<FrequencyType>
-              ariaLabel="Frekuensi"
+              ariaLabel={tr.habitForm.frequencyLabel}
               value={form.frequencyType}
               options={[
-                { value: 'daily', label: 'Setiap hari' },
-                { value: 'specific_days', label: 'Hari tertentu' },
-                { value: 'times_per_week', label: 'X kali seminggu' },
+                { value: 'daily', label: tr.habit.everyDay },
+                { value: 'specific_days', label: tr.habit.specificDays },
+                { value: 'times_per_week', label: tr.habitForm.timesPerWeekLabel },
               ]}
               onChange={(frequencyType) => {
                 setTouched((prev) => ({ ...prev, frequency: true }));
@@ -576,12 +599,12 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             {form.frequencyType === 'specific_days' && (
               <SegmentedField<WeekdayNumber>
                 multiple
-                ariaLabel="Pilih hari"
+                ariaLabel={tr.habitForm.selectDaysAria}
                 value={form.daysOfWeek}
                 options={WEEKDAYS.map((day) => ({
                   value: day.value,
-                  label: day.shortLabel,
-                  ariaLabel: day.fullLabel,
+                  label: tr.date.daysShort[day.value - 1],
+                  ariaLabel: tr.date.daysFull[day.value - 1],
                 }))}
                 onToggle={handleToggleDay}
               />
@@ -592,7 +615,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 <button
                   type="button"
                   className="sw-stepper-btn"
-                  aria-label="Kurangi target mingguan"
+                  aria-label={tr.habitForm.decreaseWeeklyAria}
                   disabled={form.timesPerWeek <= 1}
                   onClick={() =>
                     setForm((prev) => ({
@@ -604,12 +627,12 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   <IonIcon icon={removeOutline} aria-hidden="true" />
                 </button>
                 <span className="sw-stepper-value" aria-live="polite">
-                  {form.timesPerWeek} kali seminggu
+                  {tr.habit.timesPerWeek(form.timesPerWeek)}
                 </span>
                 <button
                   type="button"
                   className="sw-stepper-btn"
-                  aria-label="Tambah target mingguan"
+                  aria-label={tr.habitForm.increaseWeeklyAria}
                   disabled={form.timesPerWeek >= 6}
                   onClick={() =>
                     setForm((prev) => ({
@@ -633,7 +656,8 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           {/* 5. Tanggal mulai */}
           <div className="sw-field">
             <label htmlFor="habit-start-date" className="sw-label">
-              Tanggal mulai <span className="sw-required" aria-hidden="true">*</span>
+              {tr.habitForm.startDateLabel}{' '}
+              <span className="sw-required" aria-hidden="true">*</span>
             </label>
             <input
               id="habit-start-date"
@@ -664,7 +688,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           {/* 7. Waktu kebiasaan (PRD 6.6) */}
           <fieldset className="sw-fieldset">
             <legend className="sw-label">
-              Waktu kebiasaan{' '}
+              {tr.habit.habitTime}{' '}
               <span className="sw-required" aria-hidden="true">*</span>
             </legend>
             <div className="sw-times-list">
@@ -673,7 +697,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   <input
                     type="time"
                     className="sw-input sw-time-input"
-                    aria-label={`Waktu kebiasaan ${idx + 1}`}
+                    aria-label={tr.habitForm.timeItemAria(idx + 1)}
                     value={timeVal}
                     onChange={(e) => handleUpdateTime(idx, e.target.value)}
                     onBlur={handleSortTimesOnBlur}
@@ -681,7 +705,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                   <button
                     type="button"
                     className="sw-time-delete-btn"
-                    aria-label={`Hapus waktu ${timeVal}`}
+                    aria-label={tr.habitForm.removeTimeAria(timeVal)}
                     disabled={form.habitTimes.length <= 1}
                     onClick={() => handleRemoveTime(idx)}
                   >
@@ -696,7 +720,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 className="sw-chip sw-add-time-btn"
                 onClick={handleAddTime}
               >
-                + Tambah waktu
+                {tr.habitForm.addTimeButton}
               </button>
             )}
             {touched.habitTimes && errors.habitTimes && (
@@ -709,10 +733,10 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
           {/* 8. Pengingat (PRD 6.6) */}
           <div className="sw-field">
             <div className="sw-reminder-toggle-row">
-              <span className="sw-label">Pengingat</span>
+              <span className="sw-label">{tr.habit.reminder}</span>
               <IonToggle
                 checked={form.reminderEnabled}
-                aria-label="Aktifkan pengingat"
+                aria-label={tr.habitForm.reminderToggleAria}
                 onIonChange={(e) => {
                   void handleToggleReminder(Boolean(e.detail.checked));
                 }}
@@ -722,7 +746,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             {form.reminderEnabled && (
               <div className="sw-field">
                 <label htmlFor="habit-reminder-offset" className="sw-caption">
-                  Ingatkan
+                  {tr.habit.remindMe}
                 </label>
                 <select
                   id="habit-reminder-offset"
@@ -737,7 +761,7 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
                 >
                   {REMINDER_OFFSET_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {formatReminderOffsetLabel(opt.value, lang)}
                     </option>
                   ))}
                 </select>
@@ -751,22 +775,21 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
             )}
 
             <span className="sw-caption">
-              Pengingat berlaku untuk semua waktu kebiasaan di atas. Waktu dapat
-              meleset sedikit tanpa alarm presisi.
+              {tr.habitForm.reminderHint}
             </span>
           </div>
 
           {/* 9. Deskripsi */}
           <div className="sw-field">
             <label htmlFor="habit-description" className="sw-label">
-              Deskripsi
+              {tr.habitForm.descriptionLabel}
             </label>
             <textarea
               id="habit-description"
               name="description"
               rows={3}
               className="sw-input sw-textarea"
-              placeholder="Catatan singkat atau alasan kamu membangun habit ini"
+              placeholder={tr.habitForm.descriptionPlaceholder}
               value={form.description}
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, description: e.target.value }))
@@ -804,16 +827,16 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
       <IonAlert
         isOpen={goalChangeAlertMsg !== null}
-        header="Ubah aturan target?"
+        header={tr.habitForm.goalChangeHeader}
         message={goalChangeAlertMsg ?? ''}
         buttons={[
           {
-            text: 'Batal',
+            text: tr.common.cancel,
             role: 'cancel',
             handler: () => setGoalChangeAlertMsg(null),
           },
           {
-            text: 'Simpan',
+            text: tr.common.save,
             handler: () => {
               setGoalChangeAlertMsg(null);
               void performSave();
@@ -825,16 +848,16 @@ const HabitFormModal: React.FC<HabitFormModalProps> = ({
 
       <IonAlert
         isOpen={showDiscardAlert}
-        header="Buang perubahan?"
-        message="Perubahan yang belum disimpan akan hilang."
+        header={tr.habitForm.discardHeader}
+        message={tr.habitForm.discardMessage}
         buttons={[
           {
-            text: 'Lanjut edit',
+            text: tr.common.keepEditing,
             role: 'cancel',
             handler: () => setShowDiscardAlert(false),
           },
           {
-            text: 'Buang',
+            text: tr.common.discard,
             role: 'destructive',
             handler: () => {
               setShowDiscardAlert(false);
