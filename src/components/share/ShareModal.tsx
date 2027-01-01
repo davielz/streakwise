@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { IonIcon, IonModal, IonToast } from '@ionic/react';
+import { IonIcon, IonModal, IonSpinner, IonToast } from '@ionic/react';
 import { closeOutline } from 'ionicons/icons';
 import { HABIT_COLOR_MAP } from '../../constants/habitOptions';
 import { useLang, useT } from '../../i18n';
@@ -9,6 +9,11 @@ import {
   SHARE_BG_KEYS,
   type ShareBgKey,
 } from '../../services/shareBackgrounds';
+import {
+  downloadShareImage,
+  getShareExportErrorMessage,
+  shareHabitImage,
+} from '../../services/shareExport';
 import {
   SHARE_CANVAS_WIDTH,
   SHARE_RATIO_HEIGHTS,
@@ -100,6 +105,7 @@ const ShareModal: React.FC<ShareModalProps> = ({
     INITIAL_DATA_TOGGLES,
   );
   const [selectedBadgeIds, setSelectedBadgeIds] = useState<string[]>([]);
+  const [busyAction, setBusyAction] = useState<'download' | 'share' | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
@@ -117,6 +123,7 @@ const ShareModal: React.FC<ShareModalProps> = ({
     setRangeWeeks(13);
     setEnabledData({ ...INITIAL_DATA_TOGGLES });
     setSelectedBadgeIds([]);
+    setBusyAction(null);
     setToastMessage(null);
   }, [isOpen, appTheme]);
 
@@ -214,6 +221,31 @@ const ShareModal: React.FC<ShareModalProps> = ({
       }
       return [...prev, badgeId];
     });
+  };
+
+  const handleDownload = async () => {
+    if (busyAction || !svgRef.current) return;
+    setBusyAction('download');
+    try {
+      await downloadShareImage(svgRef.current, habit.name, ratio);
+      setToastMessage(tr.share.savedToast);
+    } catch (err) {
+      setToastMessage(getShareExportErrorMessage(err, lang, 'save'));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleShare = async () => {
+    if (busyAction || !svgRef.current) return;
+    setBusyAction('share');
+    try {
+      await shareHabitImage(svgRef.current, habit.name, ratio);
+    } catch (err) {
+      setToastMessage(getShareExportErrorMessage(err, lang, 'share'));
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const tabs: readonly { key: ShareTabKey; label: string }[] = [
@@ -466,16 +498,26 @@ const ShareModal: React.FC<ShareModalProps> = ({
             <button
               type="button"
               className="sw-share-btn sw-share-btn-outline"
-              disabled
+              disabled={busyAction !== null}
+              onClick={() => void handleDownload()}
             >
-              {tr.share.download}
+              {busyAction === 'download' ? (
+                <IonSpinner name="crescent" className="sw-share-spinner" />
+              ) : (
+                tr.share.download
+              )}
             </button>
             <button
               type="button"
               className="sw-share-btn sw-share-btn-primary"
-              disabled
+              disabled={busyAction !== null}
+              onClick={() => void handleShare()}
             >
-              {tr.share.shareAction}
+              {busyAction === 'share' ? (
+                <IonSpinner name="crescent" className="sw-share-spinner" />
+              ) : (
+                tr.share.shareAction
+              )}
             </button>
           </div>
         </section>

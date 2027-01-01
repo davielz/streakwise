@@ -196,7 +196,7 @@ export function computeShareCardPlacement(
     Math.min(free / 2.618, free - SHARE_MIN_BOTTOM_MARGIN),
   );
   const x = SHARE_CANVAS_WIDTH / 2 - (SHARE_CARD_WIDTH / 2) * scale;
-  const watermarkX = Math.max(72, Math.min(x, 200));
+  const watermarkX = SHARE_MIN_TOP_MARGIN; // 72 px tetap di kiri bawah, tidak mengikuti x card
   const watermarkY = canvasH - 132;
   return {
     scale,
@@ -433,7 +433,8 @@ export function buildShareFileName(
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
+    .slice(0, 30)
+    .replace(/-+$/g, '');
   const safeSlug = slug || 'habit';
   return `streakwise-${safeSlug}-${format(now, 'yyyyMMdd-HHmm')}.png`;
 }

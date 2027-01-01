@@ -498,5 +498,10 @@ export const id = {
     badgeCount: (n: number) => `${n} dari 4 dipilih`,
     badgeLimitToast: 'Maksimal 4 milestone.',
     badgeEmpty: 'Belum ada milestone yang diraih.',
+    savedToast: 'Gambar tersimpan di galeri.',
+    errRender: 'Gagal membuat gambar.',
+    errSave: 'Gagal menyimpan gambar.',
+    errPermission: 'Izin penyimpanan ditolak. Aktifkan di Pengaturan Android.',
+    errShare: 'Gagal membagikan gambar.',
   },
 };

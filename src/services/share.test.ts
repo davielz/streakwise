@@ -32,7 +32,7 @@ describe('shareLayout placement & stats columns (PRD 5.5, 5.8)', () => {
     expect(story.x).toBe(90); // 540 - 450
     expect(story.y).toBeGreaterThanOrEqual(72);
     expect(story.y).toBeLessThanOrEqual(1920 - 1000 - 200);
-    expect(story.watermarkX).toBe(90);
+    expect(story.watermarkX).toBe(72);
     expect(story.watermarkY).toBe(1920 - 132);
     expect(story.isDense).toBe(false);
 
@@ -41,8 +41,7 @@ describe('shareLayout placement & stats columns (PRD 5.5, 5.8)', () => {
     expect(square.scale).toBeCloseTo((1080 - 72 - 200) / 1200, 5);
     expect(square.scale).toBeLessThan(0.75);
     expect(square.isDense).toBe(true);
-    expect(square.watermarkX).toBeGreaterThanOrEqual(72);
-    expect(square.watermarkX).toBeLessThanOrEqual(200);
+    expect(square.watermarkX).toBe(72);
     expect(square.watermarkY).toBe(1080 - 132);
 
     // Post ratio (4:5)
@@ -234,6 +233,11 @@ describe('shareLayout colors, icon conversion, badges, truncation & filename (PR
 
     const file = buildShareFileName('Baca & Tulis <10 hal>', new Date(2027, 0, 2, 14, 5, 0));
     expect(file).toBe('streakwise-baca-tulis-10-hal-20270102-1405.png');
+    const longNameFile = buildShareFileName(
+      'Kebiasaan sangat panjang sekali setiap hari tanpa henti',
+      new Date(2027, 0, 2, 14, 5, 0),
+    );
+    expect(longNameFile).toMatch(/^streakwise-[a-z0-9-]{1,30}-20270102-1405\.png$/);
     expect(buildShareFileName('!!!', new Date(2027, 0, 2, 14, 5, 0))).toBe(
       'streakwise-habit-20270102-1405.png',
     );

@@ -501,5 +501,10 @@ export const en: typeof id = {
     badgeCount: (n: number) => `${n} of 4 selected`,
     badgeLimitToast: 'Up to 4 milestones.',
     badgeEmpty: 'No milestones yet.',
+    savedToast: 'Image saved to your gallery.',
+    errRender: "Couldn't create the image.",
+    errSave: "Couldn't save the image.",
+    errPermission: 'Storage permission denied. Turn it on in Android Settings.',
+    errShare: "Couldn't share the image.",
   },
 };
