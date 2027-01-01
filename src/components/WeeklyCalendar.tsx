@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useLang, useT } from '../i18n';
 import { getLast7Days } from '../utils/date';
 
 interface WeeklyCalendarProps {
@@ -12,10 +13,12 @@ const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   selectedDate,
   onSelectDate,
 }) => {
-  const days = useMemo(() => getLast7Days(today), [today]);
+  const lang = useLang();
+  const tr = useT();
+  const days = useMemo(() => getLast7Days(today, lang), [today, lang]);
 
   return (
-    <nav className="sw-week-calendar" aria-label="Kalender 7 hari terakhir">
+    <nav className="sw-week-calendar" aria-label={tr.weeklyCalendar.ariaLabel}>
       {days.map((day) => {
         const isSelected = day.date === selectedDate;
         return (

@@ -5,9 +5,9 @@ import {
   Weekday,
   type LocalNotificationSchema,
 } from '@capacitor/local-notifications';
-import { formatTimeDisplayId } from '../constants/habitOptions';
+import { t, type Lang } from '../i18n';
 import type { HabitWithMeta, WeekdayNumber } from '../types/habit';
-import { parseLocalDate } from '../utils/date';
+import { formatTimeDisplay, parseLocalDate } from '../utils/date';
 import { getActiveSnooze } from './pauses';
 
 export const REMINDER_CHANNEL_ID = 'streakwise-reminders';
@@ -89,15 +89,17 @@ export function computeReminderScheduleTime(
 export function formatNotificationBody(
   habitTime: string,
   offsetMin: number,
+  lang: Lang = 'id',
 ): string {
-  const displayTime = formatTimeDisplayId(habitTime);
+  const displayTime = formatTimeDisplay(habitTime, lang);
+  const dict = t(lang).notifications;
   if (offsetMin <= 0) {
-    return `Saatnya pukul ${displayTime}`;
+    return dict.atTime(displayTime);
   }
   if (offsetMin === 60) {
-    return `1 jam lagi, pukul ${displayTime}`;
+    return dict.oneHourBefore(displayTime);
   }
-  return `${offsetMin} menit lagi, pukul ${displayTime}`;
+  return dict.minutesBefore(offsetMin, displayTime);
 }
 
 export interface PlannedNotification {
@@ -127,6 +129,7 @@ export function buildHabitNotificationPlans(
     notificationsEnabled: boolean;
     today: string;
     now?: Date;
+    lang?: Lang;
   },
 ): PlannedNotification[] {
   if (!options.notificationsEnabled) {
@@ -134,6 +137,7 @@ export function buildHabitNotificationPlans(
   }
 
   const now = options.now ?? new Date();
+  const lang = options.lang ?? 'id';
   const plans: PlannedNotification[] = [];
   const seenIds = new Set<number>();
 
@@ -159,7 +163,7 @@ export function buildHabitNotificationPlans(
     for (const sourceTime of times) {
       const shifted = computeReminderScheduleTime(sourceTime, offsetMin);
       if (!shifted) continue;
-      const body = formatNotificationBody(sourceTime, offsetMin);
+      const body = formatNotificationBody(sourceTime, offsetMin, lang);
 
       if (activeSnooze && activeSnooze.endDate) {
         const resumeDate = addDays(
@@ -222,13 +226,14 @@ export function buildHabitNotificationPlans(
   return plans;
 }
 
-export async function ensureNotificationChannel(): Promise<void> {
+export async function ensureNotificationChannel(lang: Lang = 'id'): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
+  const dict = t(lang).notifications;
   try {
     await LocalNotifications.createChannel({
       id: REMINDER_CHANNEL_ID,
-      name: 'Pengingat habit',
-      description: 'Notifikasi pengingat harian habit Streakwise',
+      name: dict.channelName,
+      description: dict.channelDesc,
       importance: 3,
       vibration: true,
     });
@@ -273,6 +278,7 @@ export async function syncHabitNotifications(
     notificationsEnabled: boolean;
     today: string;
     requestPermissionIfNeeded?: boolean;
+    lang?: Lang;
   },
 ): Promise<{ permissionGranted: boolean; scheduledCount: number }> {
   if (!Capacitor.isNativePlatform()) {
@@ -282,6 +288,7 @@ export async function syncHabitNotifications(
   const plans = buildHabitNotificationPlans(habits, {
     notificationsEnabled: options.notificationsEnabled,
     today: options.today,
+    lang: options.lang ?? 'id',
   });
 
   if (!options.notificationsEnabled || plans.length === 0) {
@@ -299,7 +306,7 @@ export async function syncHabitNotifications(
     return { permissionGranted: false, scheduledCount: 0 };
   }
 
-  await ensureNotificationChannel();
+  await ensureNotificationChannel(options.lang ?? 'id');
   await cancelAllScheduledNotifications();
 
   const notifications: LocalNotificationSchema[] = plans.map((plan) => {

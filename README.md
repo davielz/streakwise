@@ -2,7 +2,7 @@
   <img src="assets/logo/streakwise.svg" width="112" style="border-radius: 10px;" alt="Streakwise Logo">
   <h1>Streakwise</h1>
   <p>
-    <img src="https://img.shields.io/badge/version-1.3.0-F97316" alt="Version 1.3.0">
+    <a href="https://github.com/davielz/streakwise/releases/latest"><img src="https://img.shields.io/github/v/release/davielz/streakwise?label=version&color=F97316" alt="Latest release"></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+">
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License">
     <br>
@@ -11,7 +11,11 @@
     <img src="https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB" alt="React">
     <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
   </p>
-  
+  <p>
+    <a href="https://github.com/davielz/streakwise/releases/latest">
+      <img src="https://img.shields.io/badge/Download_APK-F97316?style=for-the-badge&logo=android&logoColor=white" height="44" alt="Unduh APK terbaru / Download the latest APK">
+    </a>
+  </p>
 </div>
 
 ## Daftar Isi / Table of Contents
@@ -33,7 +37,7 @@
 
 ## Bahasa Indonesia
 
-Streakwise adalah aplikasi pelacak kebiasaan (*habit tracker*) untuk Android yang terinspirasi dari konsep *Atomic Habits*. Aplikasi ini membantu Anda mencatat kebiasaan harian, melihat konsistensi, dan merayakan setiap kemajuan. Semuanya berjalan tanpa internet.
+Streakwise adalah aplikasi pelacak kebiasaan (*habit tracker*) untuk Android yang terinspirasi dari konsep *Atomic Habits*. Aplikasi ini membantu Anda mencatat kebiasaan harian, melihat konsistensi, dan merayakan setiap kemajuan. Semuanya berjalan tanpa internet, dalam bahasa Indonesia atau Inggris.
 
 ### Fitur
 
@@ -45,9 +49,11 @@ Streakwise adalah aplikasi pelacak kebiasaan (*habit tracker*) untuk Android yan
 - **Progres:** ringkasan mingguan, bulanan, dan tahunan.
 - **Tunda dan arsip:** beristirahat tanpa memutus streak.
 - **Personalisasi:** 18 warna, 100 ikon dengan pencarian dua bahasa, serta tema Sistem, Terang, dan Gelap.
+- **Bagikan progres:** buat gambar berisi heatmap, statistik, dan milestone pilihan Anda, lalu unduh atau bagikan.
+- **Dua bahasa:** Indonesia dan Inggris, bisa diganti kapan saja di Pengaturan.
 - **Cadangan data:** ekspor dan impor dalam satu file `.streakwise`.
 
-Menu Blokir Aplikasi, Fokus, dan tombol bagikan saat ini masih berstatus "Segera Hadir".
+Menu Blokir Aplikasi dan Fokus saat ini masih berstatus "Segera Hadir".
 
 ### Unduh dan Pasang
 
@@ -62,16 +68,24 @@ Untuk memperbarui, pasang APK baru **tanpa menghapus aplikasi lama**. Sebaiknya 
 
 #### Mulai memakai
 
-1. Ketuk tombol tambah di kanan atas, lalu isi data kebiasaan.
-2. Tandai kebiasaan yang sudah dikerjakan dari halaman utama.
-3. Ketuk kartu kebiasaan untuk melihat detail dan statistiknya.
+1. Pilih bahasa saat aplikasi pertama kali dibuka.
+2. Ketuk tombol tambah di kanan atas, lalu isi data kebiasaan.
+3. Tandai kebiasaan yang sudah dikerjakan dari halaman utama.
+4. Ketuk kartu kebiasaan untuk melihat detail dan statistiknya.
+
+#### Membagikan progres
+
+1. Buka detail kebiasaan, lalu ketuk tombol bagikan.
+2. Pilih latar, tema kartu, rasio (Story, Post, atau Kotak), rentang heatmap, data, dan hingga 4 milestone.
+3. Ketuk **Unduh** untuk menyimpan ke galeri (`Pictures/Streakwise`) atau **Bagikan** untuk mengirimnya.
 
 ### Data dan Privasi
 
 - Data disimpan di ponsel Anda. Tidak ada akun maupun sinkronisasi cloud.
 - Menghapus aplikasi dapat menghilangkan seluruh data.
-- Cadangan dibuat lewat **Pengaturan > Ekspor cadangan** dan dipulihkan lewat **Impor cadangan**. Impor akan mengganti data yang ada.
+- Cadangan dibuat lewat **Pengaturan > Ekspor data** dan dipulihkan lewat **Impor data**. Impor akan mengganti data yang ada.
 - File cadangan tidak dienkripsi, jadi simpan di tempat yang aman.
+- Gambar progres hanya keluar dari aplikasi jika Anda mengunduh atau membagikannya. Izin penyimpanan hanya diminta di Android 8 dan 9.
 - Waktu pengingat dapat meleset sedikit karena aplikasi tidak memakai alarm presisi.
 
 ### Build dari Source
@@ -90,7 +104,7 @@ Android Studio, NDK, dan CMake tidak diperlukan.
 #### Menjalankan di browser
 
 ```bash
-git clone https://github.com/<username>/streakwise.git
+git clone https://github.com/davielz/streakwise.git
 cd streakwise
 npm install
 npm run dev
@@ -113,7 +127,8 @@ APK debug memakai tanda tangan yang berbeda dari APK rilis, sehingga tidak bisa 
 #### Menjalankan tes
 
 ```bash
-npx vitest run
+npm run typecheck
+npm test
 ```
 
 ### Lisensi
@@ -124,9 +139,7 @@ Streakwise dirilis di bawah [Lisensi MIT](LICENSE). Hak cipta © 2026 Davi Firda
 
 ## English
 
-Streakwise is a habit tracker for Android, inspired by the ideas in *Atomic Habits*. It helps you record daily habits, see how consistent you are, and celebrate your progress. Everything works offline.
-
-> The app interface is currently available in Indonesian only.
+Streakwise is a habit tracker for Android, inspired by the ideas in *Atomic Habits*. It helps you record daily habits, see how consistent you are, and celebrate your progress. Everything works offline, in Indonesian or English.
 
 ### Features
 
@@ -138,9 +151,11 @@ Streakwise is a habit tracker for Android, inspired by the ideas in *Atomic Habi
 - **Progress:** weekly, monthly, and yearly summaries.
 - **Snooze and archive:** take a break without breaking your streak.
 - **Personalization:** 18 colors, 100 icons with search in Indonesian and English, and System, Light, and Dark themes.
+- **Share your progress:** create an image with your heatmap, stats, and chosen milestones, then download or share it.
+- **Two languages:** Indonesian and English, switchable anytime in Settings.
 - **Backup:** export and import everything as a single `.streakwise` file.
 
-App Block, Focus, and the share button are marked as coming soon.
+App Block and Focus are marked as coming soon.
 
 ### Download and Install
 
@@ -155,16 +170,24 @@ To update, install the new APK **without uninstalling the old app**. It is a goo
 
 #### Getting started
 
-1. Tap the add button at the top right and fill in your habit.
-2. Check off habits from the main page.
-3. Tap a habit card to see its details and statistics.
+1. Choose your language when the app first opens.
+2. Tap the add button at the top right and fill in your habit.
+3. Check off habits from the main page.
+4. Tap a habit card to see its details and statistics.
+
+#### Sharing your progress
+
+1. Open a habit's details, then tap the share button.
+2. Pick a background, card theme, ratio (Story, Post, or Square), heatmap range, stats, and up to 4 milestones.
+3. Tap **Download** to save to your gallery (`Pictures/Streakwise`) or **Share** to send it.
 
 ### Data and Privacy
 
 - Your data is stored on your phone. There are no accounts and no cloud sync.
 - Uninstalling the app may remove all of your data.
-- Create a backup from **Pengaturan (Settings) > Ekspor cadangan** and restore it with **Impor cadangan**. Importing replaces your current data.
+- Create a backup from **Settings > Export data** and restore it with **Import data**. Importing replaces your current data.
 - Backup files are not encrypted, so keep them somewhere safe.
+- Progress images leave the app only when you download or share them. Storage permission is requested only on Android 8 and 9.
 - Reminders may arrive slightly late or early because the app does not use exact alarms.
 
 ### Build from Source
@@ -183,7 +206,7 @@ Android Studio, the NDK, and CMake are not required.
 #### Run in the browser
 
 ```bash
-git clone https://github.com/<username>/streakwise.git
+git clone https://github.com/davielz/streakwise.git
 cd streakwise
 npm install
 npm run dev
@@ -206,7 +229,8 @@ The debug APK is signed differently from the release APK, so it cannot be instal
 #### Run tests
 
 ```bash
-npx vitest run
+npm run typecheck
+npm test
 ```
 
 ### License

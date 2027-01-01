@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup Overview Streakwise</title>
+<style>
+:root{--bg:#fff;--card:#f6f3f1;--text:#17100e;--mute:#6b5f59;--off:#e4ddd9;--main:#f97316}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17100e;--card:#241a16;--text:#f8f1ec;--mute:#b5a59c;--off:#3a2c26}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:16px Roboto,system-ui,sans-serif;max-width:420px;margin:auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+h1{font-size:20px}h2{font-size:16px;margin:24px 0 12px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.s{background:var(--card);border-radius:16px;padding:16px;font-size:13px;color:var(--mute)}
+.s svg{width:44px;height:44px;display:block;margin-bottom:8px}
+.s b{display:block;font-size:30px;color:var(--text)}
+.peak{animation:rise .7s cubic-bezier(.3,1.5,.5,1) both;transform-origin:bottom}
+@keyframes rise{from{transform:scaleY(0)}}
+#ring{transition:stroke-dasharray 1s ease-out}
+#flame{fill:var(--off);transform-origin:50% 90%}
+.lit #flame{fill:var(--main);animation:flick .9s ease-in-out 3}
+@keyframes flick{35%{transform:scale(1.12,.92) rotate(-4deg)}70%{transform:scale(.94,1.1) rotate(3deg)}}
+.cup{animation:swing .9s .3s both;transform-origin:50% 100%}
+@keyframes swing{30%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}}
+#go{width:100%;margin-top:12px;padding:14px;border:0;border-radius:16px;background:var(--main);color:#17100e;font:700 16px Roboto,system-ui,sans-serif;cursor:pointer}
+.bar{height:8px;border-radius:8px;background:var(--off);overflow:hidden;margin:8px 0 12px}
+.bar i{display:block;height:100%;background:var(--main);transition:width 1s}
+.row{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.row b{color:var(--text);font-size:16px}
+.badges{display:grid;grid-auto-flow:column;grid-auto-columns:104px;gap:8px;overflow-x:auto;padding-bottom:8px}
+.badge{background:none;border:0;color:var(--text);font:500 13px Roboto,system-ui,sans-serif;cursor:pointer}
+.badge svg{width:88px;height:96px;display:block;margin:0 auto 4px}
+.badge small{display:block;color:var(--mute);font-weight:400}
+.lock svg{filter:grayscale(1);opacity:.35}
+.lock{color:var(--mute)}
+.spin svg{animation:spin .8s ease-out}
+@keyframes spin{from{transform:perspective(300px) rotateY(0) scale(1)}50%{transform:perspective(300px) rotateY(180deg) scale(1.15)}to{transform:perspective(300px) rotateY(360deg)}}
+.hm{background:var(--card);border-radius:16px;padding:16px;margin-top:16px}
+.hmw{display:flex;gap:8px;font-size:12px;color:var(--mute)}
+.days{display:grid;grid-template-rows:18px repeat(7,24px);gap:4px}
+.days span{align-self:center}
+#hmScroll{overflow-x:auto;flex:1;padding:0 3px 3px}
+#grid{display:grid;grid-template-rows:18px repeat(7,24px);grid-auto-flow:column;grid-auto-columns:24px;gap:4px;width:max-content}
+#grid span{white-space:nowrap}
+.c{border:0;padding:0;border-radius:7px;background:var(--off);cursor:pointer;animation:cell .35s both}
+.c.pre{opacity:.35}.c.y{background:var(--main)}
+.c.today{box-shadow:0 0 0 2px var(--text)}
+.c.hit{animation:hit .5s}
+@keyframes cell{from{opacity:0;transform:scale(.3)}}
+@keyframes hit{45%{transform:scale(1.5)}}
+#info{font-size:13px;color:var(--mute);margin-top:12px}
+.hmh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px;color:var(--mute)}
+#edit{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;border:0;border-radius:24px;background:var(--off);color:var(--text);font:500 14px Roboto,system-ui,sans-serif;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>Latihan Public Speaking</h1>
+<section class="hm"><div class="hmh"><button id="edit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg>Edit</button><span id="total">14 repetisi</span></div><div class="hmw"><div class="days"><span></span><span>Sen</span><span></span><span>Rab</span><span></span><span>Jum</span><span></span><span>Min</span></div><div id="hmScroll"><div id="grid"></div></div></div><p id="info" aria-live="polite">Ketuk kotak untuk melihat tanggalnya.</p></section>
+<div class="stats" id="stats">
+  <div class="s"><svg viewBox="0 0 48 48" aria-hidden="true"><g class="peak"><path d="M2 42 18 14 27 29 33 20 46 42Z" fill="#f97316"/><path d="M18 14 12.5 23.5l4-2 3 3 4-2Z" fill="#fff"/></g></svg><b data-v="14" id="reps">0</b>Total repetisi</div>
+  <div class="s"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="var(--off)" stroke-width="7"/><circle id="ring" cx="24" cy="24" r="19" fill="none" stroke="#0f9d8a" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 24 24)"/></svg><b data-v="40" data-u="%" id="rate">0</b>Keberhasilan</div>
+  <div class="s" id="now"><svg viewBox="0 0 48 48" aria-hidden="true"><path id="flame" d="M25 3c2 10 15 14 15 27a16 15 0 0 1-32 0c0-7 4-11 7-14 0 5 2 7 5 8-2-8 0-15 5-21Z"/></svg><b data-v="0" id="streak">0</b><span id="hint">Mulai streak baru hari ini</span></div>
+  <div class="s"><svg viewBox="0 0 48 48" aria-hidden="true"><g class="cup" fill="#f5b400"><path d="M13 6h22v12a11 11 0 0 1-22 0Z"/><path d="M21 28h6v8h7v6H14v-6h7Z"/><path d="M13 10H6c0 8 3 11 9 12M35 10h7c0 8-3 11-9 12" fill="none" stroke="#f5b400" stroke-width="3"/></g></svg><b data-v="5">0</b>Streak tertinggi</div>
+</div>
+<button id="go">Tandai selesai hari ini</button>
+<h2>Milestones</h2>
+<div class="row"><b>Total repetisi</b><span id="t1">14/25 menuju Hill Climber</span></div>
+<div class="bar"><i id="b1" style="width:0"></i></div>
+<div class="badges" id="reps-b"></div>
+<h2></h2>
+<div class="row"><b>Streak terpanjang</b><span>5/7 menuju Kindling</span></div>
+<div class="bar"><i id="b2" style="width:0"></i></div>
+<div class="badges" id="str-b"></div>
+<script>
+const hex='M32 2 60 18v36L32 70 4 54V18Z';
+const snow=(x,y)=>`<path d="M${x} ${y}l-6 10 4-2 3 3 3-3 3 3Z" fill="#fff"/>`;
+const peak=(d,c)=>`<path d="${d}" fill="${c}"/>`;
+const flame=(x,y,s,c)=>`<path transform="translate(${x} ${y}) scale(${s})" fill="${c}" d="M1-18c2 8 12 11 12 21a13 12 0 0 1-26 0c0-6 3-9 6-11 0 4 2 5 4 6-2-6 0-11 4-16Z"/>`;
+const star=(x,y,r)=>`<path fill="#fff4b0" d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}Z"/>`;
+const log='<path d="M16 56 48 46M16 46l32 10" stroke="#7c4a2d" stroke-width="6" stroke-linecap="round"/>';
+const reps=[
+ ['First Step',1,'#2f9e75','<g fill="#fff"><ellipse cx="25" cy="44" rx="7" ry="11"/><circle cx="25" cy="28" r="4"/><ellipse cx="41" cy="32" rx="7" ry="11"/><circle cx="41" cy="16" r="4"/></g>'],
+ ['Trailblazer',10,'#1d8a99','<path d="M14 60c30-6-4-16 22-26" stroke="#fff" stroke-width="4" stroke-dasharray="6 5" fill="none"/><path d="M36 36V12l18 7-18 7" fill="#fde047" stroke="#fde047" stroke-width="3"/>'],
+ ['Hill Climber',25,'#3b82c4',peak('M6 54Q24 22 42 54Z','#86c56a')+peak('M24 54Q42 30 58 54Z','#4f9a55')+'<circle cx="45" cy="21" r="7" fill="#fde047"/>'],
+ ['Ridge Walker',50,'#5b63c7',peak('M4 54 20 26 30 40 42 22 60 54Z','#2e2a5e')+'<path d="M4 54 20 26 30 40 42 22 60 54" fill="none" stroke="#fde047" stroke-width="3"/>'],
+ ['Mountaineer',100,'#7c55b8',peak('M6 56 32 16 58 56Z','#3d2a63')+snow(32,16)],
+ ['High Peak',250,'#b04f8c',peak('M8 56 32 12 56 56Z','#4a2148')+snow(32,12)+'<path d="M8 46h20M36 40h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'],
+ ['Summit',365,'#e0661b','<circle cx="32" cy="34" r="20" fill="#fde047"/>'+peak('M6 56 32 24 58 56Z','#5a2410')+'<path d="M32 24V8l13 5-13 5" fill="#fff" stroke="#fff" stroke-width="2"/>']];
+const streaks=[
+ ['Spark',3,'#8a4b2a',star(32,36,20)+star(48,20,8)+star(17,52,6)],
+ ['Kindling',7,'#9a3f22',log+flame(32,36,.85,'#fbbf24')],
+ ['Flame',14,'#b53a1c',flame(32,40,1.4,'#f97316')+flame(32,46,.7,'#fde047')],
+ ['Blaze',30,'#8f1f2e',flame(32,40,1.6,'#ef4444')+flame(32,44,1.1,'#f97316')+flame(32,49,.6,'#fde047')],
+ ['Wildfire',100,'#5c1a3c',flame(18,44,1,'#ef4444')+flame(46,44,1,'#ef4444')+flame(32,38,1.5,'#f97316')+flame(32,47,.7,'#fde047')],
+ ['Eternal Flame',365,'#1e2a5e',flame(32,40,1.45,'#2dd4bf')+flame(32,47,.7,'#fff')+'<ellipse cx="32" cy="15" rx="14" ry="4" fill="none" stroke="#fde047" stroke-width="3"/>']];
+function draw(el,data,got){
+  data.forEach(([n,v,c,art])=>{
+    const b=document.createElement('button'),ok=v<=got;
+    b.className='badge'+(ok?'':' lock');
+    b.innerHTML=`<svg viewBox="0 0 64 72" aria-hidden="true"><path d="${hex}" fill="${c}" stroke="#f5b400" stroke-width="3"/>${art}</svg>${n}<small>${ok?'Diraih':v+(el.id=='reps-b'?' repetisi':' hari')}</small>`;
+    b.onclick=()=>{b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin')};
+    el.append(b);
+  });
+}
+draw(document.getElementById('reps-b'),reps,14);
+draw(document.getElementById('str-b'),streaks,5);
+function count(el,to){
+  const from=+el.dataset.now||0,t0=performance.now(),u=el.dataset.u||'';
+  el.dataset.now=to;
+  (function step(t){const p=Math.max(0,Math.min(1,(t-t0)/700));el.textContent=Math.round(from+(to-from)*p)+u;if(p<1)requestAnimationFrame(step)})(t0);
+}
+document.querySelectorAll('[data-v]').forEach(e=>count(e,+e.dataset.v));
+const ring=document.getElementById('ring');
+requestAnimationFrame(()=>requestAnimationFrame(()=>{ring.style.strokeDasharray='40 100';b1.style.width='56%';b2.style.width='71%'}));
+const done=[1,2,3,4,5,8,9,14,16,20,22,23,29,30];
+let todayCell;
+for(let w=-3;w<=5;w++){
+  const mon=new Date(2026,10,23+w*7),lab=document.createElement('span');
+  if(w==-3)lab.textContent='Nov';if(w==2)lab.textContent='Des';
+  grid.append(lab);
+  for(let r=0;r<7;r++){
+    const i=w*7+r;
+    if(i>36){grid.append(document.createElement('span'));continue}
+    const d=new Date(2026,10,23+i),c=document.createElement('button'),name=d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'short'});
+    c.className='c'+(done.includes(i)?' y':'')+(i<1?' pre':'')+(i==36?' today':'');
+    c.style.animationDelay=(w+4)*45+'ms';
+    c.setAttribute('aria-label',name);
+    c.onclick=()=>info.textContent=name+': '+(i<1?'sebelum mulai':c.classList.contains('y')?'selesai':'belum selesai');
+    if(i==36)todayCell=c;
+    grid.append(c);
+  }
+}
+hmScroll.scrollLeft=hmScroll.scrollWidth;
+edit.onclick=()=>info.textContent='Di aplikasi, tombol ini membuka kalender bulanan.';
+let on=false;
+go.onclick=()=>{
+  on=!on;
+  total.textContent=(on?15:14)+' repetisi';
+  todayCell.style.animationDelay='0s';
+  todayCell.classList.toggle('y',on);todayCell.classList.toggle('hit',on);
+  const $=id=>document.getElementById(id);
+  count($('reps'),on?15:14);count($('rate'),on?42:40);count($('streak'),on?1:0);
+  ring.style.strokeDasharray=(on?42:40)+' 100';
+  $('now').classList.toggle('lit',on);
+  $('hint').textContent=on?'Streak saat ini':'Mulai streak baru hari ini';
+  b1.style.width=on?'60%':'56%';
+  t1.textContent=(on?15:14)+'/25 menuju Hill Climber';
+  go.textContent=on?'Batalkan':'Tandai selesai hari ini';
+  if(on&&navigator.vibrate)navigator.vibrate(30);
+};
+</script>
+</body>
+</html>

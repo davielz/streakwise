@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { IonIcon } from '@ionic/react';
 import {
   HABIT_COLOR_MAP,
+  formatUnitDisplay,
   getContrastIconColor,
   getHabitIconSrc,
 } from '../constants/habitOptions';
+import { useLang, useT } from '../i18n';
 import {
-  formatIndonesianNumber,
+  formatNumber,
   getCheckInValueOnDate,
   getEffectiveGoalOnDate,
   isHabitCompletedOnDate,
@@ -73,6 +75,8 @@ const HabitCard: React.FC<HabitCardProps> = ({
   onDecrement,
   onOpenTotalSheet,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const colorOption = HABIT_COLOR_MAP[habit.color] ?? HABIT_COLOR_MAP.orange;
   const contrastIconColor = getContrastIconColor(colorOption.hex);
   const iconSrc = getHabitIconSrc(habit.icon);
@@ -190,18 +194,19 @@ const HabitCard: React.FC<HabitCardProps> = ({
 
   const isCelebrating = isCompleted && burstKey > 0 && !reducedMotion;
   const isPopping = popKey > 0 && !reducedMotion;
-  const unitSuffix = effectiveGoal.unit ? ` ${effectiveGoal.unit}` : '';
-  const progressText = `${formatIndonesianNumber(displayedValue)}/${formatIndonesianNumber(effectiveGoal.target)}${unitSuffix}`;
-  const valueForAria = formatIndonesianNumber(currentValue);
-  const targetForAria = formatIndonesianNumber(effectiveGoal.target);
+  const displayUnit = formatUnitDisplay(effectiveGoal.unit, effectiveGoal.target, lang);
+  const unitSuffix = displayUnit ? ` ${displayUnit}` : '';
+  const progressText = `${formatNumber(displayedValue, lang)}/${formatNumber(effectiveGoal.target, lang)}${unitSuffix}`;
+  const valueForAria = formatNumber(currentValue, lang);
+  const targetForAria = formatNumber(effectiveGoal.target, lang);
 
   const primaryAriaLabel = isCountHabit
     ? habit.checkMode === 'total'
-      ? `Isi total: ${habit.name}, ${valueForAria} dari ${targetForAria}${unitSuffix}`
-      : `Tambah 1: ${habit.name}, ${valueForAria} dari ${targetForAria}${unitSuffix}`
+      ? tr.habitCard.ariaTotalFill(habit.name, valueForAria, targetForAria, unitSuffix)
+      : tr.habitCard.ariaAddOne(habit.name, valueForAria, targetForAria, unitSuffix)
     : isCompleted
-      ? `Batalkan selesai: ${habit.name}`
-      : `Tandai selesai: ${habit.name}`;
+      ? tr.habitCard.ariaUncheck(habit.name)
+      : tr.habitCard.ariaCheck(habit.name);
 
   const visualCircleStyle: React.CSSProperties = isCompleted
     ? {
@@ -222,7 +227,7 @@ const HabitCard: React.FC<HabitCardProps> = ({
           type="button"
           className="sw-habit-card-main"
           onClick={() => onCardClick(habit)}
-          aria-label={`Buka ringkasan ${habit.name}`}
+          aria-label={tr.habitCard.ariaOpenOverview(habit.name)}
         >
           <span
             className="sw-habit-icon-badge"
@@ -240,7 +245,7 @@ const HabitCard: React.FC<HabitCardProps> = ({
             <span className="sw-habit-meta-row">
               <span
                 className="sw-habit-reps"
-                aria-label={`${formatIndonesianNumber(habit.totalRepetitions)} repetisi`}
+                aria-label={tr.units.repetitions(habit.totalRepetitions)}
               >
                 <span
                   key={isCelebrating ? `mtn-${burstKey}` : 'mtn-idle'}
@@ -250,7 +255,7 @@ const HabitCard: React.FC<HabitCardProps> = ({
                   <MountainIcon size={14} />
                 </span>
                 <span className="sw-habit-reps-num">
-                  {formatIndonesianNumber(displayedReps)}
+                  {formatNumber(displayedReps, lang)}
                 </span>
               </span>
 
@@ -270,7 +275,7 @@ const HabitCard: React.FC<HabitCardProps> = ({
             <button
               type="button"
               className={`sw-habit-action-btn sw-habit-minus-btn${showMinus ? ' is-visible' : ' is-hidden'}`}
-              aria-label={`Kurangi 1: ${habit.name}`}
+              aria-label={tr.habitCard.ariaRemoveOne(habit.name)}
               disabled={!showMinus || !onDecrement}
               tabIndex={showMinus ? 0 : -1}
               onClick={handleMinusClick}

@@ -1,14 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IonButton, IonIcon, IonModal } from '@ionic/react';
-import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
+import {
+  HABIT_COLOR_MAP,
+  formatUnitDisplay,
+  getHabitIconSrc,
+} from '../constants/habitOptions';
+import { useLang, useT } from '../i18n';
 import {
   applyQuickAddValue,
   formatGoalValue,
-  formatIndonesianNumber,
+  formatNumber,
   parseTotalSheetInput,
 } from '../services/goals';
 import type { HabitColorKey } from '../types/habit';
-import { formatReadableLocalDate } from '../utils/date';
+import { formatDateWithoutYear } from '../utils/date';
 
 interface IonBackButtonEvent extends Event {
   detail: {
@@ -48,6 +53,8 @@ const TotalInputSheet: React.FC<TotalInputSheetProps> = ({
   onSave,
   onClose,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const [inputText, setInputText] = useState<string>('');
   const [keyboardOffset, setKeyboardOffset] = useState<number>(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -58,8 +65,8 @@ const TotalInputSheet: React.FC<TotalInputSheetProps> = ({
       setKeyboardOffset(0);
       return;
     }
-    setInputText(currentValue > 0 ? formatGoalValue(currentValue) : '0');
-  }, [isOpen, currentValue, date]);
+    setInputText(currentValue > 0 ? formatGoalValue(currentValue, lang) : '0');
+  }, [isOpen, currentValue, date, lang]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -94,13 +101,12 @@ const TotalInputSheet: React.FC<TotalInputSheetProps> = ({
     };
   }, [isOpen]);
 
-  const parsed = useMemo(() => parseTotalSheetInput(inputText), [inputText]);
+  const parsed = useMemo(() => parseTotalSheetInput(inputText, lang), [inputText, lang]);
   const colorOption = HABIT_COLOR_MAP[habitColor] ?? HABIT_COLOR_MAP.orange;
   const iconSrc = getHabitIconSrc(habitIcon);
+  const displayUnit = formatUnitDisplay(unit, target, lang);
   const dateLabel =
-    date === today
-      ? 'Hari ini'
-      : formatReadableLocalDate(date).replace(/ \d{4}$/, '');
+    date === today ? tr.common.today : formatDateWithoutYear(date, lang);
 
   const handleSave = () => {
     if (!parsed.ok) return;
@@ -149,7 +155,7 @@ const TotalInputSheet: React.FC<TotalInputSheetProps> = ({
             autoFocus={false}
             className={`sw-input sw-total-input${!parsed.ok ? ' is-invalid' : ''}`}
             value={inputText}
-            aria-label={`Total untuk ${habitName}`}
+            aria-label={tr.totalSheet.ariaTotalFor(habitName)}
             aria-invalid={!parsed.ok}
             onFocus={() => {
               window.setTimeout(() => {
@@ -165,8 +171,8 @@ const TotalInputSheet: React.FC<TotalInputSheetProps> = ({
             }}
           />
           <span className="sw-total-target-label">
-            / {formatIndonesianNumber(target)}
-            {unit ? ` ${unit}` : ''}
+            / {formatNumber(target, lang)}
+            {displayUnit ? ` ${displayUnit}` : ''}
           </span>
         </div>
 
@@ -195,16 +201,16 @@ const TotalInputSheet: React.FC<TotalInputSheetProps> = ({
           <button
             type="button"
             className="sw-chip sw-total-quick-btn"
-            onClick={() => setInputText(formatGoalValue(target))}
+            onClick={() => setInputText(formatGoalValue(target, lang))}
           >
-            Penuhi target
+            {tr.totalSheet.fillTarget}
           </button>
           <button
             type="button"
             className="sw-chip sw-total-quick-btn"
             onClick={() => setInputText('0')}
           >
-            Reset
+            {tr.common.reset}
           </button>
         </div>
 
@@ -215,7 +221,7 @@ const TotalInputSheet: React.FC<TotalInputSheetProps> = ({
             expand="block"
             onClick={onClose}
           >
-            Batal
+            {tr.common.cancel}
           </IonButton>
           <IonButton
             color="primary"
@@ -223,7 +229,7 @@ const TotalInputSheet: React.FC<TotalInputSheetProps> = ({
             disabled={!parsed.ok}
             onClick={handleSave}
           >
-            Simpan
+            {tr.common.save}
           </IonButton>
         </div>
       </div>

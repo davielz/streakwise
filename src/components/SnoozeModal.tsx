@@ -8,6 +8,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
+import { useLang, useT } from '../i18n';
 import { calculateSnoozeEndDate } from '../services/pauses';
 import { formatReadableLocalDate, isValidDateString } from '../utils/date';
 
@@ -39,6 +40,8 @@ const SnoozeModal: React.FC<SnoozeModalProps> = ({
   onConfirm,
   onClose,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const [mode, setMode] = useState<SnoozeMode>('1');
   const [customEndDate, setCustomEndDate] = useState(today);
   const [isSaving, setIsSaving] = useState(false);
@@ -94,10 +97,10 @@ const SnoozeModal: React.FC<SnoozeModalProps> = ({
         <IonToolbar>
           <IonButtons slot="start">
             <IonButton onClick={onClose} disabled={isSaving}>
-              Batal
+              {tr.common.cancel}
             </IonButton>
           </IonButtons>
-          <IonTitle>Tunda habit</IonTitle>
+          <IonTitle>{tr.snooze.title}</IonTitle>
           <IonButtons slot="end">
             <IonButton
               strong
@@ -105,7 +108,7 @@ const SnoozeModal: React.FC<SnoozeModalProps> = ({
               disabled={!isCustomValid || isSaving}
               onClick={() => void handleSave()}
             >
-              Terapkan
+              {tr.snooze.apply}
             </IonButton>
           </IonButtons>
         </IonToolbar>
@@ -113,17 +116,19 @@ const SnoozeModal: React.FC<SnoozeModalProps> = ({
 
       <IonContent>
         <div className="sw-snooze-body">
-          <p className="sw-caption">
-            {habitName} — penundaan dimulai hari ini dan tidak memutus streak.
-          </p>
+          <p className="sw-caption">{tr.snooze.intro(habitName)}</p>
 
-          <div className="sw-snooze-options" role="radiogroup" aria-label="Durasi tunda">
+          <div
+            className="sw-snooze-options"
+            role="radiogroup"
+            aria-label={tr.snooze.durationAria}
+          >
             {(
               [
-                { key: '1', label: '1 hari (hari ini)' },
-                { key: '3', label: '3 hari' },
-                { key: '7', label: '7 hari' },
-                { key: 'custom', label: 'Pilih tanggal akhir' },
+                { key: '1', label: tr.snooze.oneDay },
+                { key: '3', label: tr.units.days(3) },
+                { key: '7', label: tr.units.days(7) },
+                { key: 'custom', label: tr.snooze.customEnd },
               ] as { key: SnoozeMode; label: string }[]
             ).map((opt) => {
               const selected = mode === opt.key;
@@ -145,7 +150,7 @@ const SnoozeModal: React.FC<SnoozeModalProps> = ({
           {mode === 'custom' && (
             <div className="sw-field">
               <label htmlFor="snooze-end-date" className="sw-label">
-                Tanggal berakhir
+                {tr.snooze.endDateLabel}
               </label>
               <input
                 id="snooze-end-date"
@@ -157,7 +162,7 @@ const SnoozeModal: React.FC<SnoozeModalProps> = ({
               />
               {!isCustomValid && (
                 <span className="sw-field-error" role="alert">
-                  Pilih tanggal hari ini atau setelahnya.
+                  {tr.snooze.endDateInvalid}
                 </span>
               )}
             </div>
@@ -165,7 +170,7 @@ const SnoozeModal: React.FC<SnoozeModalProps> = ({
 
           {isCustomValid && (
             <p className="sw-snooze-preview">
-              Ditunda sampai {formatReadableLocalDate(resolvedEndDate)}
+              {tr.snooze.preview(formatReadableLocalDate(resolvedEndDate, lang))}
             </p>
           )}
         </div>

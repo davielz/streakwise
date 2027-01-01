@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup Streakwise 1.x</title>
+<style>
+:root{--bg:#fff;--card:#f6f3f1;--text:#17100e;--mute:#6b5f59;--off:#e4ddd9;--main:#f97316;--sun:#f5b400}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17100e;--card:#241a16;--text:#f8f1ec;--mute:#b5a59c;--off:#3a2c26;--sun:#fde047}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:16px Roboto,system-ui,sans-serif;max-width:420px;margin:auto;padding:16px}
+h1{font-size:20px;margin-bottom:16px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;color:var(--mute);margin-bottom:16px}
+.week b{display:block;margin:4px auto 0;width:36px;line-height:36px;border-radius:50%;color:var(--text);font-weight:500}
+.week .now b{background:var(--main);color:#17100e}
+.hero{background:var(--card);border-radius:16px;overflow:hidden;margin-bottom:16px}
+.hero p{padding:16px 16px 0;font-size:24px;font-weight:700}
+.hero small{display:block;padding:0 16px;color:var(--mute)}
+.hero svg{display:block;width:100%;height:110px}
+#fill{transition:transform .6s cubic-bezier(.3,1.4,.5,1);transform:translateY(110px)}
+#sun{fill:var(--sun);transition:transform .7s cubic-bezier(.3,1.4,.5,1),opacity .4s;opacity:0;transform:translateY(40px)}
+.done #sun{opacity:1;transform:none}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+.top{display:flex;align-items:center;gap:12px}
+.name{flex:1;font-weight:500}
+.name small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.btn{width:56px;height:56px;border-radius:50%;border:3px solid var(--main);background:none;cursor:pointer}
+.btn path{fill:none;stroke:#17100e;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;transition:stroke-dashoffset .3s .1s}
+.on .btn{background:var(--main);animation:pop .4s}
+.on .btn path{stroke-dashoffset:0}
+@keyframes pop{40%{transform:scale(1.18)}70%{transform:scale(.95)}}
+.map{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:3px;margin-top:12px}
+.map i{aspect-ratio:1;border-radius:3px;background:var(--off)}
+.map i.y{background:var(--main)}
+.on .map i:last-child{background:var(--main);animation:pop .5s .15s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>Streakwise</h1>
+<div class="week" id="week"></div>
+<section class="hero" id="hero">
+  <p id="count" aria-live="polite"></p><small id="msg"></small>
+  <svg viewBox="0 0 320 110" preserveAspectRatio="none" aria-hidden="true">
+    <defs><clipPath id="m"><path d="M0 110 80 45 120 70 210 12 320 110Z"/></clipPath></defs>
+    <circle id="sun" cx="262" cy="30" r="16"/>
+    <path d="M0 110 80 45 120 70 210 12 320 110Z" fill="var(--off)"/>
+    <g clip-path="url(#m)"><rect id="fill" width="320" height="110" fill="var(--main)"/></g>
+  </svg>
+</section>
+<main id="list"></main>
+<script>
+['Rab 23','Kam 24','Jum 25','Sab 26','Min 27','Sen 28','Sel 29'].forEach((d,i)=>{
+  const [h,n]=d.split(' ');
+  week.insertAdjacentHTML('beforeend',`<div class="${i==6?'now':''}">${h}<b>${n}</b></div>`);
+});
+const habits=[{n:'Latihan Public Speaking',r:14},{n:'Baca buku',r:7}];
+habits.forEach((h,k)=>{
+  const cells=Array.from({length:17*7+2},(_,i)=>`<i class="${i>85&&(i*7+k*3)%10<5?'y':''}"></i>`).join('');
+  const el=document.createElement('article');
+  el.className='card';
+  el.innerHTML=`<div class="top"><div class="name">${h.n}<small></small></div>
+    <button class="btn" aria-pressed="false" aria-label="Tandai selesai: ${h.n}">
+    <svg width="26" height="26" viewBox="0 0 24 24"><path d="M4 13l5 5L20 7"/></svg></button></div>
+    <div class="map">${cells}</div>`;
+  list.append(el);
+  const label=el.querySelector('small'),btn=el.querySelector('button');
+  const show=()=>label.textContent=`${h.r+(h.on?1:0)} repetisi`;
+  btn.onclick=()=>{
+    h.on=!h.on;
+    el.classList.toggle('on',h.on);
+    btn.setAttribute('aria-pressed',h.on);
+    if(h.on&&navigator.vibrate)navigator.vibrate(30);
+    show();update();
+  };
+  show();
+});
+function update(){
+  const d=habits.filter(h=>h.on).length,t=habits.length;
+  count.textContent=`${d} dari ${t} selesai`;
+  msg.textContent=d==t?'Puncak hari ini tercapai.':d?'Tinggal sedikit lagi.':'Mulai dari satu langkah kecil.';
+  fill.style.transform=`translateY(${110-98*d/t}px)`;
+  hero.classList.toggle('done',d==t);
+}
+update();
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { HABIT_COLORS } from '../constants/habitOptions';
 import { CURRENT_SCHEMA_VERSION } from '../db/schema';
+import { LANGUAGE_STORAGE_KEY, parseLang, t, type Lang } from '../i18n';
 import type {
   CheckMode,
   FrequencyType,
@@ -606,16 +607,20 @@ function makeSummary(data: BackupDatabaseTables): BackupValidationSummary {
 /**
  * Validasi payload JSON cadangan lama (v1.0.0 / v1.1.0).
  */
-export function validateBackupPayload(rawJson: string): BackupValidationResult {
+export function validateBackupPayload(
+  rawJson: string,
+  lang: Lang = 'id',
+): BackupValidationResult {
+  const msg = t(lang).backup;
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
   } catch {
-    return { ok: false, error: BACKUP_ERROR_NOT_STREAKWISE };
+    return { ok: false, error: msg.errNotStreakwise };
   }
 
   if (!isObject(parsed) || parsed.app !== 'streakwise') {
-    return { ok: false, error: BACKUP_ERROR_NOT_STREAKWISE };
+    return { ok: false, error: msg.errNotStreakwise };
   }
 
   if (
@@ -623,22 +628,22 @@ export function validateBackupPayload(rawJson: string): BackupValidationResult {
     !Number.isInteger(parsed.schemaVersion) ||
     parsed.schemaVersion < 1
   ) {
-    return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+    return { ok: false, error: msg.errCorrupted };
   }
 
   if (parsed.schemaVersion > CURRENT_SCHEMA_VERSION) {
-    return { ok: false, error: BACKUP_ERROR_NEWER_VERSION };
+    return { ok: false, error: msg.errNewerVersion };
   }
 
   if (!isObject(parsed.data)) {
-    return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+    return { ok: false, error: msg.errCorrupted };
   }
 
   const habitsResult = validateHabitsModuleRows(parsed.data);
-  if (!habitsResult.ok) return habitsResult;
+  if (!habitsResult.ok) return { ok: false, error: msg.errCorrupted };
 
   const settingsResult = validateSettingsArray(parsed.data.settings);
-  if (!settingsResult.ok) return settingsResult;
+  if (!settingsResult.ok) return { ok: false, error: msg.errCorrupted };
 
   const data: BackupDatabaseTables = {
     ...habitsResult.data,
@@ -677,12 +682,16 @@ function isZipMagic(bytes: Uint8Array): boolean {
 /**
  * Validasi arsip ZIP `.streakwise` (PRD 11.1 & 11.3).
  */
-export function validateBackupArchive(bytes: Uint8Array): BackupValidationResult {
+export function validateBackupArchive(
+  bytes: Uint8Array,
+  lang: Lang = 'id',
+): BackupValidationResult {
+  const msg = t(lang).backup;
   if (bytes.byteLength === 0) {
-    return { ok: false, error: BACKUP_ERROR_NOT_STREAKWISE };
+    return { ok: false, error: msg.errNotStreakwise };
   }
   if (bytes.byteLength > MAX_BACKUP_UNCOMPRESSED_BYTES) {
-    return { ok: false, error: 'Ukuran file cadangan melebihi batas 20 MB.' };
+    return { ok: false, error: msg.errSizeLimit };
   }
 
   let totalUncompressed = 0;
@@ -699,33 +708,33 @@ export function validateBackupArchive(bytes: Uint8Array): BackupValidationResult
     });
   } catch (err) {
     if (err instanceof Error && err.message === 'SIZE_LIMIT') {
-      return { ok: false, error: 'Ukuran isi file cadangan melebihi batas 20 MB.' };
+      return { ok: false, error: msg.errContentSizeLimit };
     }
-    return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+    return { ok: false, error: msg.errCorrupted };
   }
 
   let actualBytes = 0;
   for (const data of Object.values(files)) {
     actualBytes += data.byteLength;
     if (actualBytes > MAX_BACKUP_UNCOMPRESSED_BYTES) {
-      return { ok: false, error: 'Ukuran isi file cadangan melebihi batas 20 MB.' };
+      return { ok: false, error: msg.errContentSizeLimit };
     }
   }
 
   const manifestBytes = files['manifest.json'];
   if (!manifestBytes) {
-    return { ok: false, error: BACKUP_ERROR_NOT_STREAKWISE };
+    return { ok: false, error: msg.errNotStreakwise };
   }
 
   let manifest: unknown;
   try {
     manifest = JSON.parse(strFromU8(manifestBytes));
   } catch {
-    return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+    return { ok: false, error: msg.errCorrupted };
   }
 
   if (!isObject(manifest) || manifest.app !== 'streakwise') {
-    return { ok: false, error: BACKUP_ERROR_NOT_STREAKWISE };
+    return { ok: false, error: msg.errNotStreakwise };
   }
 
   if (
@@ -737,14 +746,14 @@ export function validateBackupArchive(bytes: Uint8Array): BackupValidationResult
     manifest.schemaVersion < 1 ||
     !Array.isArray(manifest.modules)
   ) {
-    return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+    return { ok: false, error: msg.errCorrupted };
   }
 
   if (
     manifest.formatVersion > CURRENT_BACKUP_FORMAT_VERSION ||
     manifest.schemaVersion > CURRENT_SCHEMA_VERSION
   ) {
-    return { ok: false, error: BACKUP_ERROR_NEWER_VERSION };
+    return { ok: false, error: msg.errNewerVersion };
   }
 
   // Modul tak dikenal diabaikan; hanya modul yang ada di file yang akan ditimpa (PRD 11.1)
@@ -753,7 +762,7 @@ export function validateBackupArchive(bytes: Uint8Array): BackupValidationResult
   const uniqueModules = Array.from(new Set<BackupModuleName>(declaredKnownModules));
 
   if (uniqueModules.length === 0) {
-    return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+    return { ok: false, error: msg.errCorrupted };
   }
 
   const data: BackupDatabaseTables = {
@@ -770,19 +779,19 @@ export function validateBackupArchive(bytes: Uint8Array): BackupValidationResult
   for (const mod of uniqueModules) {
     const modBytes = files[`${mod}/data.json`];
     if (!modBytes) {
-      return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+      return { ok: false, error: msg.errCorrupted };
     }
 
     let parsedMod: unknown;
     try {
       parsedMod = JSON.parse(strFromU8(modBytes));
     } catch {
-      return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+      return { ok: false, error: msg.errCorrupted };
     }
 
     if (mod === 'habits') {
       const result = validateHabitsModuleRows(parsedMod);
-      if (!result.ok) return result;
+      if (!result.ok) return { ok: false, error: msg.errCorrupted };
       data.habits = result.data.habits;
       data.habit_times = result.data.habit_times;
       data.goal_history = result.data.goal_history;
@@ -792,10 +801,10 @@ export function validateBackupArchive(bytes: Uint8Array): BackupValidationResult
       data.badge_celebrations = result.data.badge_celebrations;
     } else if (mod === 'settings') {
       if (!isObject(parsedMod)) {
-        return { ok: false, error: BACKUP_ERROR_CORRUPTED };
+        return { ok: false, error: msg.errCorrupted };
       }
       const result = validateSettingsArray(parsedMod.settings);
-      if (!result.ok) return result;
+      if (!result.ok) return { ok: false, error: msg.errCorrupted };
       data.settings = result.settings;
     }
   }
@@ -821,17 +830,21 @@ export function validateBackupArchive(bytes: Uint8Array): BackupValidationResult
 /**
  * Mengenali dan memvalidasi file cadangan dari isinya (ZIP `.streakwise` atau JSON lama).
  */
-export function validateBackupBytes(bytes: Uint8Array): BackupValidationResult {
+export function validateBackupBytes(
+  bytes: Uint8Array,
+  lang: Lang = 'id',
+): BackupValidationResult {
+  const msg = t(lang).backup;
   if (bytes.byteLength === 0) {
-    return { ok: false, error: BACKUP_ERROR_NOT_STREAKWISE };
+    return { ok: false, error: msg.errNotStreakwise };
   }
   if (bytes.byteLength > MAX_BACKUP_UNCOMPRESSED_BYTES) {
-    return { ok: false, error: 'Ukuran file cadangan melebihi batas 20 MB.' };
+    return { ok: false, error: msg.errSizeLimit };
   }
   if (isZipMagic(bytes)) {
-    return validateBackupArchive(bytes);
+    return validateBackupArchive(bytes, lang);
   }
-  return validateBackupPayload(strFromU8(bytes));
+  return validateBackupPayload(strFromU8(bytes), lang);
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -842,6 +855,18 @@ function uint8ToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...chunk);
   }
   return btoa(binary);
+}
+
+export function preserveLanguageSetting(
+  settings: readonly SettingBackupRow[],
+  fallbackLang: Lang,
+): SettingBackupRow[] {
+  const existing = settings.find((s) => s.key === LANGUAGE_STORAGE_KEY);
+  if (existing && parseLang(existing.value) !== null) {
+    return [...settings];
+  }
+  const filtered = settings.filter((s) => s.key !== LANGUAGE_STORAGE_KEY);
+  return [...filtered, { key: LANGUAGE_STORAGE_KEY, value: fallbackLang }];
 }
 
 export function isShareCanceledError(err: unknown): boolean {
@@ -867,8 +892,10 @@ export function isShareCanceledError(err: unknown): boolean {
 export async function exportBackupFile(
   archiveBytes: Uint8Array,
   now: Date = new Date(),
+  lang: Lang = 'id',
 ): Promise<{ fileName: string; canceled: boolean }> {
   const fileName = getBackupFileName(now);
+  const msg = t(lang).backup;
 
   if (Capacitor.isNativePlatform()) {
     await Filesystem.writeFile({
@@ -882,10 +909,10 @@ export async function exportBackupFile(
     });
     try {
       await Share.share({
-        title: 'Cadangan Streakwise',
-        text: `File cadangan Streakwise (${fileName})`,
+        title: msg.shareTitle,
+        text: msg.shareText(fileName),
         url: uri,
-        dialogTitle: 'Ekspor data Streakwise',
+        dialogTitle: msg.shareDialogTitle,
       });
       return { fileName, canceled: false };
     } catch (err) {

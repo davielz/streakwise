@@ -4,6 +4,7 @@ import {
   startOfWeek,
   subMonths,
 } from 'date-fns';
+import { t, type Lang } from '../i18n';
 import type { GoalHistoryEntry, HabitType } from '../types/habit';
 import { formatLocalDate, parseLocalDate } from '../utils/date';
 import {
@@ -12,21 +13,6 @@ import {
   getEffectiveGoalOnDate,
   roundToTwoDecimals,
 } from './goals';
-
-const MONTH_SHORT_ID = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-] as const;
 
 export const MIN_DETAIL_HEATMAP_WEEKS = 12;
 
@@ -160,7 +146,9 @@ export function buildHeatmapGrid(params: {
   checkIns: readonly string[];
   checkInValues?: Readonly<Record<string, number>>;
   goalHistory?: readonly GoalHistoryEntry[];
+  lang?: Lang;
 }): HeatmapGrid {
+  const monthsShort = t(params.lang ?? 'id').date.monthsShort;
   const effectiveValues =
     params.checkInValues ?? datesToCheckInValues(params.checkIns);
   const gridStart = startOfWeek(parseLocalDate(params.rangeStart), {
@@ -229,7 +217,7 @@ export function buildHeatmapGrid(params: {
       if (monthKey !== lastLabeledMonth) {
         const monthIdx = Number(weekFirstInRangeDate.slice(5, 7)) - 1;
         monthLabels.push({
-          label: MONTH_SHORT_ID[monthIdx] ?? '',
+          label: monthsShort[monthIdx] ?? '',
           col,
         });
         lastLabeledMonth = monthKey;

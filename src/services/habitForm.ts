@@ -6,8 +6,8 @@ import {
   HABIT_COLOR_MAP,
   MAX_HABIT_TIMES,
   PRESET_UNITS,
-  WEEKDAYS,
 } from '../constants/habitOptions';
+import { t, type Lang } from '../i18n';
 import type {
   FrequencyConfig,
   FrequencyHistoryEntry,
@@ -77,13 +77,15 @@ export interface CustomUnitResolution {
 export function resolveCustomUnitInput(
   raw: string,
   availableUnits: readonly string[] = PRESET_UNITS,
+  lang: Lang = 'id',
 ): CustomUnitResolution | { ok: false; error: string } {
   const trimmed = raw.trim();
+  const msg = t(lang).habitFormValidation;
   if (!trimmed) {
-    return { ok: false, error: 'Isi nama satuan (1–12 karakter).' };
+    return { ok: false, error: msg.customUnitEmpty };
   }
   if (trimmed.length > 12) {
-    return { ok: false, error: 'Nama satuan maksimal 12 karakter.' };
+    return { ok: false, error: msg.customUnitMax };
   }
   const lower = trimmed.toLowerCase();
   const matchedPreset = PRESET_UNITS.find((u) => u.toLowerCase() === lower);
@@ -250,44 +252,46 @@ export interface HabitFormErrors {
 export function validateHabitForm(
   input: HabitFormInput,
   today: string,
+  lang: Lang = 'id',
 ): HabitFormErrors {
   const errors: HabitFormErrors = {};
+  const msg = t(lang).habitFormValidation;
 
   if (!input.name.trim()) {
-    errors.name = 'Nama habit wajib diisi.';
+    errors.name = msg.nameRequired;
   }
 
   if (!input.icon.trim()) {
-    errors.icon = 'Pilih ikon habit.';
+    errors.icon = msg.iconRequired;
   }
 
   if (!(input.color in HABIT_COLOR_MAP)) {
-    errors.color = 'Pilih warna habit.';
+    errors.color = msg.colorRequired;
   }
 
   if (input.habitType === 'count') {
     const parsedTarget = parseTargetInput(input.targetInput);
     if (parsedTarget === null) {
-      errors.target = 'Masukkan angka lebih dari 0 (maksimal 2 desimal).';
+      errors.target = msg.targetInvalid;
     }
     const resolvedUnit = resolveFormUnit(input);
     if (!resolvedUnit) {
       errors.unit =
         input.unitOption === CUSTOM_UNIT_OPTION
-          ? 'Isi satuan custom (1–12 karakter).'
-          : 'Pilih satuan habit.';
+          ? msg.unitCustomEmpty
+          : msg.unitRequired;
     } else if (
       input.unitOption === CUSTOM_UNIT_OPTION &&
       resolvedUnit.length > 12
     ) {
-      errors.unit = 'Satuan custom maksimal 12 karakter.';
+      errors.unit = msg.unitCustomMax;
     }
   }
 
   if (input.frequencyType === 'specific_days') {
     const validDays = normalizeDaysOfWeek(input.daysOfWeek);
     if (validDays.length === 0) {
-      errors.frequency = 'Pilih minimal satu hari.';
+      errors.frequency = msg.daysRequired;
     }
   } else if (input.frequencyType === 'times_per_week') {
     if (
@@ -295,26 +299,26 @@ export function validateHabitForm(
       input.timesPerWeek < 1 ||
       input.timesPerWeek > 6
     ) {
-      errors.frequency = 'Pilih target antara 1 sampai 6 kali seminggu.';
+      errors.frequency = msg.timesPerWeekRange;
     }
   }
 
   if (!isValidDateString(input.startDate)) {
-    errors.startDate = 'Masukkan tanggal mulai yang valid.';
+    errors.startDate = msg.startDateInvalid;
   } else if (isFutureDateString(input.startDate, today)) {
-    errors.startDate = 'Tanggal mulai tidak boleh di masa depan.';
+    errors.startDate = msg.startDateFuture;
   }
 
   if (input.habitTimes.length === 0) {
-    errors.habitTimes = 'Minimal satu waktu kebiasaan wajib diisi.';
+    errors.habitTimes = msg.timesRequired;
   } else if (input.habitTimes.length > MAX_HABIT_TIMES) {
-    errors.habitTimes = `Maksimal ${MAX_HABIT_TIMES} waktu kebiasaan.`;
+    errors.habitTimes = msg.timesMax(MAX_HABIT_TIMES);
   } else {
     const trimmed = input.habitTimes.map((t) => t.trim());
     if (trimmed.some((t) => !HHMM_REGEX.test(t))) {
-      errors.habitTimes = 'Format jam harus JJ:MM (24 jam).';
+      errors.habitTimes = msg.timeFormat;
     } else if (new Set(trimmed).size !== trimmed.length) {
-      errors.habitTimes = 'Tidak boleh ada waktu kebiasaan yang kembar.';
+      errors.habitTimes = msg.timeDuplicate;
     }
   }
 
@@ -396,17 +400,23 @@ export function areFrequenciesEqual(
   return daysA.length === daysB.length && daysA.every((d, i) => d === daysB[i]);
 }
 
-export function formatFrequencySummary(freq: FrequencyConfig): string {
+export function formatFrequencySummary(
+  freq: FrequencyConfig,
+  lang: Lang = 'id',
+): string {
+  const dict = t(lang);
   if (freq.frequencyType === 'daily') {
-    return 'Setiap hari';
+    return dict.habit.everyDay;
   }
   if (freq.frequencyType === 'times_per_week') {
-    return `${freq.timesPerWeek} kali seminggu`;
+    return dict.habit.timesPerWeek(freq.timesPerWeek);
   }
   const days = normalizeDaysOfWeek(freq.daysOfWeek);
-  if (days.length === 7) return 'Setiap hari';
-  const map = new Map(WEEKDAYS.map((w) => [w.value, w.shortLabel]));
-  return days.map((d) => map.get(d) ?? '').filter(Boolean).join(', ');
+  if (days.length === 7) return dict.habit.everyDay;
+  return days
+    .map((d) => dict.date.daysShort[d - 1] ?? '')
+    .filter(Boolean)
+    .join(', ');
 }
 
 export type FrequencyUpdateAction =

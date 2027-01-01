@@ -1,43 +1,9 @@
 import { addDays, format, isValid, parse } from 'date-fns';
+import { t, type Lang } from '../i18n';
 import type { WeekdayNumber } from '../types/habit';
 
 const DATE_PATTERN = 'yyyy-MM-dd';
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-const DAY_SHORT_ID: Record<WeekdayNumber, string> = {
-  1: 'Sen',
-  2: 'Sel',
-  3: 'Rab',
-  4: 'Kam',
-  5: 'Jum',
-  6: 'Sab',
-  7: 'Min',
-};
-
-const DAY_FULL_ID: Record<WeekdayNumber, string> = {
-  1: 'Senin',
-  2: 'Selasa',
-  3: 'Rabu',
-  4: 'Kamis',
-  5: 'Jumat',
-  6: 'Sabtu',
-  7: 'Minggu',
-};
-
-const MONTH_SHORT_ID = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-] as const;
 
 /**
  * Mengembalikan string tanggal lokal YYYY-MM-DD (tanpa konversi UTC).
@@ -86,15 +52,62 @@ export function getWeekdayNumber(dateStr: string): WeekdayNumber {
   return (day === 0 ? 7 : day) as WeekdayNumber;
 }
 
-export function getShortDayLabel(dateStr: string): string {
-  return DAY_SHORT_ID[getWeekdayNumber(dateStr)];
+export function getShortDayLabel(dateStr: string, lang: Lang = 'id'): string {
+  return t(lang).date.daysShort[getWeekdayNumber(dateStr) - 1];
 }
 
-export function formatReadableLocalDate(dateStr: string): string {
+export function getShortMonthLabel(monthIndex: number, lang: Lang = 'id'): string {
+  return t(lang).date.monthsShort[monthIndex] ?? '';
+}
+
+export function formatReadableLocalDate(dateStr: string, lang: Lang = 'id'): string {
   const d = parseLocalDate(dateStr);
-  const weekday = DAY_FULL_ID[getWeekdayNumber(dateStr)];
-  const month = MONTH_SHORT_ID[d.getMonth()];
+  const dict = t(lang).date;
+  const weekday = dict.daysFull[getWeekdayNumber(dateStr) - 1];
+  const month = dict.monthsShort[d.getMonth()];
+  if (lang === 'en') {
+    return `${weekday}, ${month} ${d.getDate()}, ${d.getFullYear()}`;
+  }
   return `${weekday}, ${d.getDate()} ${month} ${d.getFullYear()}`;
+}
+
+export function formatDateWithoutYear(dateStr: string, lang: Lang = 'id'): string {
+  const d = parseLocalDate(dateStr);
+  const dict = t(lang).date;
+  const weekday = dict.daysFull[getWeekdayNumber(dateStr) - 1];
+  const month = dict.monthsShort[d.getMonth()];
+  if (lang === 'en') {
+    return `${weekday}, ${month} ${d.getDate()}`;
+  }
+  return `${weekday}, ${d.getDate()} ${month}`;
+}
+
+export function formatDateRange(
+  startStr: string,
+  endStr: string,
+  lang: Lang = 'id',
+): string {
+  const start = parseLocalDate(startStr);
+  const end = parseLocalDate(endStr);
+  const months = t(lang).date.monthsShort;
+  const startMonth = months[start.getMonth()];
+  const endMonth = months[end.getMonth()];
+  const sameYear = start.getFullYear() === end.getFullYear();
+
+  if (lang === 'en') {
+    return sameYear
+      ? `${startMonth} ${start.getDate()} – ${endMonth} ${end.getDate()}, ${end.getFullYear()}`
+      : `${startMonth} ${start.getDate()}, ${start.getFullYear()} – ${endMonth} ${end.getDate()}, ${end.getFullYear()}`;
+  }
+
+  return sameYear
+    ? `${start.getDate()} ${startMonth} – ${end.getDate()} ${endMonth} ${end.getFullYear()}`
+    : `${start.getDate()} ${startMonth} ${start.getFullYear()} – ${end.getDate()} ${endMonth} ${end.getFullYear()}`;
+}
+
+export function formatTimeDisplay(hhmm: string, lang: Lang = 'id'): string {
+  const trimmed = hhmm.trim();
+  return lang === 'en' ? trimmed.replace('.', ':') : trimmed.replace(':', '.');
 }
 
 export interface CalendarDayItem {
@@ -108,21 +121,23 @@ export interface CalendarDayItem {
 /**
  * Menghasilkan daftar 7 hari berurutan yang berakhir pada `todayStr` (PRD 4.1).
  */
-export function getLast7Days(todayStr: string): CalendarDayItem[] {
+export function getLast7Days(
+  todayStr: string,
+  lang: Lang = 'id',
+): CalendarDayItem[] {
   const todayDate = parseLocalDate(todayStr);
   const items: CalendarDayItem[] = [];
   for (let offset = -6; offset <= 0; offset += 1) {
     const d = addDays(todayDate, offset);
     const date = formatLocalDate(d);
     const isToday = offset === 0;
+    const readable = formatReadableLocalDate(date, lang);
     items.push({
       date,
-      dayShort: getShortDayLabel(date),
+      dayShort: getShortDayLabel(date, lang),
       dayNumber: d.getDate(),
       isToday,
-      fullLabel: isToday
-        ? `Hari ini, ${formatReadableLocalDate(date)}`
-        : formatReadableLocalDate(date),
+      fullLabel: isToday ? t(lang).date.todayPrefix(readable) : readable,
     });
   }
   return items;

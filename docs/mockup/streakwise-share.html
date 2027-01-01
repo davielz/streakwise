@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Streakwise v1.4.0: mockup share</title>
+    <style>
+        :root {
+            --bg: #fff;
+            --sheet: #F6F3F1;
+            --tile: #fff;
+            --ink: #17100E;
+            --mute: #776a64;
+            --line: #e4ddd9;
+            --pri: #F97316;
+            --on: #17100E;
+            color-scheme: light
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root {
+                --bg: #120C0B;
+                --sheet: #1F1613;
+                --tile: #2B201C;
+                --ink: #F8F1EC;
+                --mute: #ab9c94;
+                --line: #3a2c26;
+                color-scheme: dark
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 15px/1.4 Roboto, system-ui, sans-serif
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+            background: none;
+            border: 0;
+            padding: 0;
+            cursor: pointer
+        }
+
+        button:focus-visible {
+            outline: 2px solid var(--pri);
+            outline-offset: 2px
+        }
+
+        .app {
+            max-width: 420px;
+            margin: 0 auto;
+            height: 100vh;
+            height: 100dvh;
+            min-height: 660px;
+            display: flex;
+            flex-direction: column
+        }
+
+        header {
+            display: grid;
+            grid-template-columns: 48px 1fr 48px;
+            align-items: center;
+            padding: 2px 8px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 17px
+        }
+
+        header button {
+            width: 48px;
+            height: 48px
+        }
+
+        #stage {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 16px 14px
+        }
+
+        #stage svg {
+            display: block;
+            border-radius: 18px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .28)
+        }
+
+        #hint {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: max-content;
+            max-width: 92%;
+            background: var(--ink);
+            color: var(--bg);
+            font-size: 12px;
+            padding: 6px 12px;
+            border-radius: 99px
+        }
+
+        #hint:empty {
+            display: none
+        }
+
+        .sheet {
+            background: var(--sheet);
+            border-radius: 28px 28px 0 0;
+            padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px))
+        }
+
+        .tabs {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            background: var(--bg);
+            border-radius: 999px;
+            padding: 4px
+        }
+
+        .tabs button {
+            height: 40px;
+            border-radius: 999px;
+            color: var(--mute);
+            font-weight: 600;
+            font-size: 13px
+        }
+
+        .tabs [aria-selected=true] {
+            background: var(--tile);
+            color: var(--ink);
+            box-shadow: 0 1px 6px rgba(0, 0, 0, .18)
+        }
+
+        #panel {
+            height: 166px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px
+        }
+
+        .swatches {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            padding: 4px
+        }
+
+        .sw,
+        .bd {
+            flex: 0 0 58px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--mute)
+        }
+
+        .sw span {
+            display: block;
+            width: 58px;
+            height: 82px;
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 6px
+        }
+
+        .sw span svg {
+            width: 100%;
+            height: 100%;
+            display: block
+        }
+
+        .sw svg path[fill=none] {
+            stroke-width: 6;
+            opacity: .6
+        }
+
+        .sw[aria-pressed=true] {
+            color: var(--ink);
+            font-weight: 700
+        }
+
+        .sw[aria-pressed=true] span {
+            box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--pri)
+        }
+
+        .opt {
+            display: grid;
+            grid-template-columns: 62px 1fr;
+            align-items: center;
+            font-size: 13px;
+            color: var(--mute)
+        }
+
+        .seg {
+            display: flex;
+            background: var(--bg);
+            border-radius: 14px;
+            padding: 3px
+        }
+
+        .seg button {
+            flex: 1;
+            height: 42px;
+            border-radius: 11px;
+            font-weight: 600;
+            color: var(--mute);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px
+        }
+
+        .seg [aria-pressed=true] {
+            background: var(--tile);
+            color: var(--ink);
+            box-shadow: inset 0 0 0 2px var(--pri)
+        }
+
+        .shape {
+            width: var(--w);
+            height: var(--h);
+            border: 2px solid currentColor;
+            border-radius: 3px
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px
+        }
+
+        .tog {
+            height: 48px;
+            border-radius: 14px;
+            background: var(--tile);
+            border: 2px solid transparent;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--mute)
+        }
+
+        .tog[aria-pressed=true] {
+            color: var(--ink);
+            border-color: var(--pri);
+            background: color-mix(in srgb, var(--pri) 16%, var(--tile))
+        }
+
+        .count {
+            font-size: 13px;
+            color: var(--mute);
+            padding: 0 4px
+        }
+
+        .bd {
+            flex-basis: 70px;
+            padding: 8px 2px;
+            border-radius: 16px;
+            background: var(--tile);
+            border: 2px solid transparent;
+            font-size: 11px;
+            line-height: 1.25
+        }
+
+        .bd svg {
+            display: block;
+            width: 46px;
+            height: 52px;
+            margin: 0 auto 6px;
+            opacity: .45
+        }
+
+        .bd[aria-pressed=true] {
+            border-color: var(--pri);
+            color: var(--ink);
+            font-weight: 700
+        }
+
+        .bd[aria-pressed=true] svg {
+            opacity: 1
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px
+        }
+
+        .actions button {
+            flex: 1;
+            height: 52px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 16px
+        }
+
+        .actions button:active,
+        .tog:active,
+        .bd:active {
+            transform: scale(.96)
+        }
+
+        #save {
+            border: 2px solid var(--line)
+        }
+
+        #send {
+            background: var(--pri);
+            color: var(--on)
+        }
+
+        #toast {
+            position: fixed;
+            left: 50%;
+            bottom: 90px;
+            transform: translateX(-50%);
+            background: var(--ink);
+            color: var(--bg);
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            width: min(320px, 90%);
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s
+        }
+
+        #toast.on {
+            opacity: 1
+        }
+
+        .demo {
+            max-width: 420px;
+            margin: 0 auto;
+            padding: 20px 16px 32px;
+            font-size: 13px;
+            color: var(--mute);
+            border-top: 1px dashed var(--line)
+        }
+
+        @media (prefers-reduced-motion:reduce) {
+            * {
+                transition: none !important
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <header><button id="close" aria-label="Tutup">✕</button><span>Bagikan</span><span></span></header>
+        <div id="stage">
+            <div id="prev"></div>
+            <div id="hint" role="status"></div>
+        </div>
+        <div class="sheet">
+            <div class="tabs" role="tablist">
+                <button role="tab" data-tab="bg" aria-selected="true">Latar</button>
+                <button role="tab" data-tab="card" aria-selected="false">Card</button>
+                <button role="tab" data-tab="data" aria-selected="false">Data</button>
+                <button role="tab" data-tab="badge" aria-selected="false">Milestone</button>
+            </div>
+            <div id="panel"></div>
+            <div class="actions"><button id="save">Unduh</button><button id="send">Bagikan</button></div>
+        </div>
+    </div>
+    <div id="toast" role="status"></div>
+
+    <script>
+        const LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHhtbG5zOmMycGE9Imh0dHA6Ly9jMnBhLm9yZy9tYW5pZmVzdCI+CiAgPHJlY3Qgd2lkdGg9IjEwMjQiIGhlaWdodD0iMTAyNCIgZmlsbD0iIzE3MTAwRSIvPgogIDxwYXRoIGQ9Ik01NDAgMjEwQzU1NSAzMzAgNzAwIDQzMCA3MDAgNjAwQzcwMCA3MzAgNjE1IDgxNSA1MTIgODE1QzQwOSA4MTUgMzI0IDczMCAzMjQgNjAwQzMyNCA1MjUgMzU1IDQ2NSA0MDUgNDI1QzQwNSA0ODAgNDI1IDUxMCA0NTUgNTIwQzQzMCA0MTAgNDY1IDI5MCA1NDAgMjEwWiIgZmlsbD0iI0Y5NzMxNiIvPgogIDxwYXRoIGQ9Ik01MzAgMzQ1QzU0MCA0NDAgNjUyIDUzMCA2NTIgNjUwQzY1MiA3MjcgNTg5IDc5MCA1MTIgNzkwQzQzNSA3OTAgMzcyIDcyNyAzNzIgNjUwQzM3MiA1OTAgMzk1IDU1MCA0MzUgNTIwQzQ0MCA1NTAgNDU1IDU2NSA0NzggNTY4QzQ1NSA0OTAgNDc1IDQwNSA1MzAgMzQ1WiIgZmlsbD0iI0ZERTA0NyIvPgogIDxwYXRoIGQ9Ik00MTIgNjUwYTEwMCAxMDAgMCAxIDAgMjAwIDBhMTAwIDEwMCAwIDEgMCAtMjAwIDBaIiBmaWxsPSIjRjk3MzE2Ii8+CiAgPHBhdGggZD0iTTQ0OCA2NTBhNjQgNjQgMCAxIDAgMTI4IDBhNjQgNjQgMCAxIDAgLTEyOCAwWiIgZmlsbD0iI0ZERTA0NyIvPgogIDxwYXRoIGQ9Ik00ODIgNjUwYTMwIDMwIDAgMSAwIDYwIDBhMzAgMzAgMCAxIDAgLTYwIDBaIiBmaWxsPSIjRjk3MzE2Ii8+CiAgPGNpcmNsZSBjeD0iNTEyIiBjeT0iNjUwIiByPSIxNiIgZmlsbD0iIzE3MTAwRSIvPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUxMiA2NTApIHJvdGF0ZSgtNDUpIj4KICAgIDxwYXRoIGQ9Ik0wIDBIMzEwIiBzdHJva2U9IiMxNzEwMEUiIHN0cm9rZS13aWR0aD0iNTIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSIvPgogICAgPHBhdGggZD0iTTI2MiAwTDI5OCAtNDRIMzYwTDMyNiAwTDM2MCA0NEgyOThaIiBzdHJva2U9IiMxNzEwMEUiIHN0cm9rZS13aWR0aD0iMjgiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9IiMxNzEwMEUiLz4KICAgIDxwYXRoIGQ9Ik0wIDBIMzEwIiBzdHJva2U9IiNDOTgyMkYiIHN0cm9rZS13aWR0aD0iMjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSIvPgogICAgPHBhdGggZD0iTTI2MiAwTDI5OCAtNDRIMzYwTDMyNiAwWiIgZmlsbD0iIzJERDRCRiIvPgogICAgPHBhdGggZD0iTTI2MiAwSDMyNkwzNjAgNDRIMjk4WiIgZmlsbD0iIzBGOUQ4QSIvPgogIDwvZz4KPG1ldGFkYXRhPjxjMnBhOm1hbmlmZXN0PkFBQVdnbXAxYldJQUFBQWVhblZ0WkdNeWNHRUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lRQUFBQlpjYW5WdFlnQUFBRWRxZFcxa1l6SnRZUUFSQUJDQUFBQ3FBRGliY1FOMWNtNDZZekp3WVRwbFptSTVaR0l5TkMwek1UWXhMVFEzTURVdE9EUmxOaTA0WVdRNFpUUXpOV0ZtWkRnQUFBQURsMnAxYldJQUFBQXBhblZ0WkdNeVlYTUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lTNWhjM05sY25ScGIyNXpBQUFBQUx4cWRXMWlBQUFBUkdwMWJXUmpZbTl5QUJFQUVJQUFBS29BT0p0eEUyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk13QUFBQUFZWXpKemFCN1l5LzlEbjdLMDB6YzRvdkQvM0RNQUFBQndZMkp2Y3FOcFpHTTZabTl5YldGMGJXbHRZV2RsTDNOMlp5dDRiV3hxYVc1emRHRnVZMlZKUkhnc2VHMXdPbWxwWkRvMU1UWTFZamRqTmkwelpqZzFMVFJsWlRZdE9UY3lZeTAyTURJek5qazJNVFl6TURoc2NtVnNZWFJwYjI1emFHbHdhSEJoY21WdWRFOW1BQUFCNG1wMWJXSUFBQUJCYW5WdFpHTmliM0lBRVFBUWdBQUFxZ0E0bTNFVFl6SndZUzVoWTNScGIyNXpMbll5QUFBQUFCaGpNbk5veW02dFR6OHNkVU1aMFlONCtFd3Q1UUFBQVpsalltOXlvbWRoWTNScGIyNXpncUptWVdOMGFXOXVhMk15Y0dFdWIzQmxibVZrYW5CaGNtRnRaWFJsY25PaGEybHVaM0psWkdsbGJuUnpnYUpqZFhKc2VDMXpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1sdVozSmxaR2xsYm5RdWRqTmthR0Z6YUZnZ0thWDdXb1hIZElqeTlxU3psa215OU9TK0RrRXU4aEo0bUhlR2VaNWFDZ0NrWm1GamRHbHZibmdkWTI5dExtRnVkR2h5YjNCcFl5NWpiR0YxWkdVdWNISnZkbWxrWldScWNHRnlZVzFsZEdWeWM2RjRIMk52YlM1aGJuUm9jbTl3YVdNdWIzSnBaMmx1TFdOdmJtWnBaR1Z1WTJWbmRXNXJibTkzYm10a1pYTmpjbWx3ZEdsdmJuaG1RMnhoZFdSbElIQnliM1pwWkdWa0lIUm9hWE1nWm1sc1pTQmhkQ0IwYUdVZ2NtVnhkV1Z6ZENCdlppQmhJSFZ6WlhJZ1lXNWtJRzFoZVNCb1lYWmxJR055WldGMFpXUWdiM0lnYlc5a2FXWnBaV1FnZEdobElHWnBiR1VnWTI5dWRHVnVkSE11YlhOdlpuUjNZWEpsUVdkbGJuU2haRzVoYldWbVEyeGhkV1JsY21Gc2JFRmpkR2x2Ym5OSmJtTnNkV1JsWlBVQUFBRElhblZ0WWdBQUFFQnFkVzFrWTJKdmNnQVJBQkNBQUFDcUFEaWJjUk5qTW5CaExtaGhjMmd1WkdGMFlRQUFBQUFZWXpKemFOcGw2cWtLQlhwT3VLcVNPYm0zQ3JVQUFBQ0FZMkp2Y3FWallXeG5abk5vWVRJMU5tTndZV1JNQUFBQUFBQUFBQUFBQUFBQVpHaGhjMmhZSUJDdTMyUi8rSk9ybnNpUzJPcS9odTI4SXZKbzFEa2tCRkJFOFBEaTJtRVRaRzVoYldWdWFuVnRZbVlnYldGdWFXWmxjM1JxWlhoamJIVnphVzl1YzRHaVpYTjBZWEowR1FVN1pteGxibWQwYUJrZUJBQUFBajVxZFcxaUFBQUFKMnAxYldSak1tTnNBQkVBRUlBQUFLb0FPSnR4QTJNeWNHRXVZMnhoYVcwdWRqSUFBQUFDRDJOaWIzS2xZMkZzWjJaemFHRXlOVFpwYzJsbmJtRjBkWEpsZUUxelpXeG1JMnAxYldKbVBTOWpNbkJoTDNWeWJqcGpNbkJoT21WbVlqbGtZakkwTFRNeE5qRXRORGN3TlMwNE5HVTJMVGhoWkRobE5ETTFZV1prT0M5ak1uQmhMbk5wWjI1aGRIVnlaV3BwYm5OMFlXNWpaVWxFZUN4NGJYQTZhV2xrT21FMk56QXhNVEZoTFRoak1XUXROREE1TnkxaU9HRTBMVFJsTVRJNE1UbGtNbVExTlhKamNtVmhkR1ZrWDJGemMyVnlkR2x2Ym5PRG9tTjFjbXg0TFhObGJHWWphblZ0WW1ZOVl6SndZUzVoYzNObGNuUnBiMjV6TDJNeWNHRXVhVzVuY21Wa2FXVnVkQzUyTTJSb1lYTm9XQ0FwcGZ0YWhjZDBpUEwycExPV1NiTDA1TDRPUVM3eUVuaVlkNFo1bmxvS0FLSmpkWEpzZUNwelpXeG1JMnAxYldKbVBXTXljR0V1WVhOelpYSjBhVzl1Y3k5ak1uQmhMbUZqZEdsdmJuTXVkakprYUdGemFGZ2drb21CTGJIS3pOSGVCdnZ5ZngrbGpzOVp3eUV6dDNkRk1tc0JkQ1Byc2RLaVkzVnliSGdwYzJWc1ppTnFkVzFpWmoxak1uQmhMbUZ6YzJWeWRHbHZibk12WXpKd1lTNW9ZWE5vTG1SaGRHRmthR0Z6YUZnZ2dQNE50TmxvNWh3R01QTWNFOENiazY1RlpUKytMMG9jK29LV2xHRnhFZzUwWTJ4aGFXMWZaMlZ1WlhKaGRHOXlYMmx1Wm0ralpHNWhiV1Z2UVc1MGFISnZjR2xqSUVacGJHVnpaM1psY25OcGIyNWxNUzR3TGpCcmMzQmxZMVpsY25OcGIyNWxNaTQwTGpBQUFCQTRhblZ0WWdBQUFDaHFkVzFrWXpKamN3QVJBQkNBQUFDcUFEaWJjUU5qTW5CaExuTnBaMjVoZEhWeVpRQUFBQkFJWTJKdmN0S0VXUUlTb2dFbUdDRlpBZ293Z2dJR01JSUJqYUFEQWdFQ0FoUkE1YUFLN3NJNTBMNjRnL29HUWdVOVoxVVRBREFLQmdncWhrak9QUVFEQXpCSk1SY3dGUVlEVlFRS0V3NUJiblJvY205d2FXTXNJRkJDUXpFdU1Dd0dBMVVFQXhNbFFXNTBhSEp2Y0dsaklFTnZiblJsYm5RZ1EzSmxaR1Z1ZEdsaGJITWdVbTl2ZENCRFFUQWVGdzB5TmpBNE1EY3hPRFF6TlRaYUZ3MHlPREE0TURZeE9UUXpOVFphTUVReEZ6QVZCZ05WQkFvVERrRnVkR2h5YjNCcFl5d2dVRUpETVNrd0p3WURWUVFERXlCQmJuUm9jbTl3YVdNZ1EyeGhkV1JsSUVOdmJuUmxiblFnVTJsbmJtbHVaekJaTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCSmg2Q212TFVCZ0ZGTlUwdlVLbE9WdEU2ZGpkMTdMNVN1d1gwTGVtRmlzQk0zZGtkLzNjeWp4RkEzUW81UzQ2ZlgwL2loWTBWWjdtZmI5S0Y3MDN0NU9qV0RCV01BNEdBMVVkRHdFQi93UUVBd0lIZ0RBVkJnTlZIU1VFRGpBTUJnb3JCZ0VFQVlQb1hnSUJNQXdHQTFVZEV3RUIvd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVV6bEhpQklGT1pGc2orT1BFejVvK25NSFhYTUl3Q2dZSUtvWkl6ajBFQXdNRFp3QXdaQUl3TVhNZEZKNEJldExMVlk3T1J1RTlub3FiYkFaT1puL2FBclh5VHdGQVpmS3JQenhGMnZQb0pOZjErVUNkZzFYR0FqQndYMXpkOVdHcVlrcW1MNVNGcXcxUXlTanIxekpmcEpNOSsxcmREd1NQTE1PUE9qS3VpWGpvVS9wVVVlRzlSd21oWTNCaFpGa05uZ0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQVBaWVFOU2tPaHlLckhOY0VqUjZDVlFNU1pFRWNxUGx5d2NZbHJMemFnU3RacHo1aWljbEZQVUVaU3h1ZTZnc2VPQW9zcHJGL005d2puRlI5M0Y5SHdpSDhlQT08L2MycGE6bWFuaWZlc3Q+PC9tZXRhZGF0YT48L3N2Zz4K';
+        const C = '#3B82F6';
+        const H = { '9:16': 1920, '4:5': 1350, '1:1': 1080 };
+        const s = { bg: 'fajar', theme: 'dark', ratio: '9:16', range: 13, tab: 'bg', on: { name: true, date: true, total: true, cur: true, best: true, rate: true, month: false, age: false }, badges: [], logo: LOGO };
+        const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
+        let uid = 0;
+        function rng(a) { return () => { a = (a * 16807) % 2147483647; return a / 2147483647 } }
+        function ridge(y, amp, seed, h, fill) {
+            const r = rng(seed); let p = [];
+            for (let i = 0; i <= 4; i++)p.push([i * 270, y - r() * amp]);
+            let j = amp * .45;
+            for (let n = 0; n < 4; n++) { const q = [p[0]]; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i]; q.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (r() - .5) * j], b) } p = q; j *= .55 }
+            return `<path d="M0 ${h}L${p.map(v => v[0].toFixed(0) + ' ' + v[1].toFixed(0)).join('L')}L1080 ${h}Z" fill="${fill}"/>`;
+        }
+        const lin = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
+        const rad = (id, c, a = 1) => `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${a}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
+        const full = (h, f) => `<rect width="1080" height="${h}" fill="${f}"/>`;
+        const blob = (id, x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#${id})"/>`;
+
+        const BG = {
+            fajar: { name: 'Fajar', wm: '#FFFFFF', draw: (h, u) => `<defs>${lin(u + 's', [[0, '#171A45'], [.38, '#6B3F7A'], [.68, '#EB7560'], [1, '#FFC98F']])}${rad(u + 'g', '#FFE3A8', .9)}</defs>${full(h, `url(#${u}s)`)}${blob(u + 'g', 830, h * .13, 330, 330)}<circle cx="830" cy="${h * .13}" r="92" fill="#FFE9BC"/>${ridge(h * .76, 200, 11, h, '#9A4E6E')}${ridge(h * .82, 190, 23, h, '#633058')}${ridge(h * .89, 160, 37, h, '#3A1D41')}${ridge(h * .95, 110, 53, h, '#1B1028')}` },
+            malam: { name: 'Malam', wm: '#FFFFFF', draw: (h, u) => { const r = rng(91); let st = ''; for (let i = 0; i < 150; i++)st += `<circle cx="${r() * 1080}" cy="${r() * h * .8}" r="${r() * 2.6 + .6}" fill="#fff" opacity="${(r() * .7 + .2).toFixed(2)}"/>`; return `<defs>${lin(u + 's', [[0, '#040615'], [.55, '#0E1B42'], [1, '#163A52']])}${lin(u + 'a', [[0, '#3CF2C0', 0], [.5, '#3CF2C0', .55], [1, '#6A7BFF', 0]], 1, 0)}</defs>${full(h, `url(#${u}s)`)}${st}<path d="M-50 ${h * .2}C250 ${h * .04} 520 ${h * .3} 1130 ${h * .06}L1130 ${h * .14}C620 ${h * .36} 300 ${h * .14} -50 ${h * .32}Z" fill="url(#${u}a)"/><path d="M-50 ${h * .27}C300 ${h * .15} 700 ${h * .34} 1130 ${h * .18}L1130 ${h * .2}C700 ${h * .39} 320 ${h * .22} -50 ${h * .34}Z" fill="url(#${u}a)" opacity=".6"/>${ridge(h * .86, 200, 71, h, '#0C1A2E')}${ridge(h * .94, 130, 83, h, '#050A14')}` } },
+            kontur: { name: 'Kontur', wm: '#F1F5E4', draw: (h, u) => { let l = '';[[120, h * .1, 1], [990, h * .86, 3]].forEach(([cx, cy, p]) => { for (let k = 1; k <= 15; k++) { const R = k * 58; let d = ''; for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 2, q = R * (1 + .14 * Math.sin(3 * a + p + k * .12) + .07 * Math.sin(5 * a + p * 2) + .03 * Math.sin(9 * a + k * .3)); d += (i ? 'L' : 'M') + (cx + Math.cos(a) * q).toFixed(1) + ' ' + (cy + Math.sin(a) * q).toFixed(1) } l += `<path d="${d}Z" fill="none" stroke="#D5E3B8" stroke-width="${k % 5 ? 2 : 4}" opacity="${k % 5 ? .2 : .4}"/>` } }); return `<defs>${lin(u + 's', [[0, '#24382B'], [1, '#111D17']], 1, 1)}</defs>${full(h, `url(#${u}s)`)}${l}` } },
+            sutra: { name: 'Sutra', wm: '#FFE7C7', draw: (h, u) => { let l = ''; for (let i = 0; i < 34; i++) { const d = i * 11; l += `<path d="M-40 ${h * .02 + d}C300 ${h * .2 + d * .4} 640 ${-h * .08 + d * 1.9} 1120 ${h * .13 + d * .7}" fill="none" stroke="url(#${u}g)" stroke-width="2.2"/><path d="M-40 ${h * .95 - d * .6}C380 ${h * .72 - d * 1.5} 700 ${h * 1.06 - d * .5} 1120 ${h * .8 - d}" fill="none" stroke="url(#${u}g)" stroke-width="2.2"/>` } return `<defs>${lin(u + 's', [[0, '#4A0F28'], [.55, '#23061A'], [1, '#3A0C24']], 1, 1)}${lin(u + 'g', [[0, '#E9B872', .05], [.5, '#FFE0AC', .65], [1, '#E57B8E', .1]], 1, 0)}</defs>${full(h, `url(#${u}s)`)}${l}` } },
+            prisma: { name: 'Prisma', wm: '#FFFFFF', draw: (h, u) => `<defs>${rad(u + 'a', '#8B5CF6')}${rad(u + 'b', '#06B6D4')}${rad(u + 'c', '#FB7185')}${rad(u + 'd', '#2563EB')}</defs>${full(h, '#241454')}${blob(u + 'a', 80, h * .12, 850, h * .45)}${blob(u + 'b', 1060, h * .3, 700, h * .4)}${blob(u + 'c', 900, h * .93, 820, h * .42)}${blob(u + 'd', 60, h * .82, 760, h * .4)}` },
+            bara: { name: 'Bara', wm: '#FFE9D6', draw: (h, u) => { const r = rng(7); let p = ''; for (let i = 0; i < 90; i++) { const y = h * (1 - r() * r()); p += `<circle cx="${r() * 1080}" cy="${y}" r="${r() * 5 + 1}" fill="${r() > .5 ? '#FFC15A' : '#FF7A2F'}" opacity="${(.25 + .7 * y / h * r()).toFixed(2)}"/>` } return `<defs>${rad(u + 'a', '#FF6A13', .95)}${rad(u + 'b', '#C0143C', .75)}${rad(u + 'c', '#FFB020', .4)}</defs>${full(h, '#140605')}${blob(u + 'b', 0, h * .62, 800, h * .45)}${blob(u + 'a', 600, h * 1.02, 900, h * .42)}${blob(u + 'c', 1050, 0, 600, h * .35)}${p}` } },
+            kabut: { name: 'Kabut', wm: '#FFFFFF', draw: (h, u) => `<defs>${lin(u + 's', [[0, '#CFDEDC'], [1, '#F6EFE6']])}${lin(u + 'f', [[0, '#F1EEE7', 0], [1, '#F1EEE7', .8]])}</defs>${full(h, `url(#${u}s)`)}<circle cx="220" cy="${h * .11}" r="74" fill="#FFF9EC"/>${ridge(h * .72, 230, 5, h, '#B9CBC6')}<rect y="${h * .64}" width="1080" height="${h * .14}" fill="url(#${u}f)"/>${ridge(h * .8, 210, 19, h, '#90ABA5')}<rect y="${h * .73}" width="1080" height="${h * .11}" fill="url(#${u}f)" opacity=".7"/>${ridge(h * .88, 180, 29, h, '#688A84')}${ridge(h * .96, 120, 41, h, '#3F605C')}` },
+            warna: { name: 'Warna habit', wm: '#FFFFFF', draw: (h, u) => `<defs>${lin(u + 's', [[0, '#60A5FA'], [.5, C], [1, '#172F6E']], .6, 1)}</defs>${full(h, `url(#${u}s)`)}<g fill="none" stroke="#fff" opacity=".14" stroke-width="56"><circle cx="1010" cy="${h * .08}" r="250"/><circle cx="1010" cy="${h * .08}" r="400"/><circle cx="40" cy="${h * .96}" r="280"/></g>` }
+        };
+
+
+        const T = (x, y, v, size, fill, o = '') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" font-family="Roboto,system-ui,sans-serif" ${o}>${v}</text>`;
+        const B = 'font-weight="800"';
+
+        /* data contoh: semua angka dihitung dari riwayat yang sama dengan heatmap */
+        const DAY = 864e5, TODAY = Date.UTC(2026, 11, 31), START = Date.UTC(2026, 0, 12), N = (TODAY - START) / DAY + 1;
+        const done = (() => { const r = rng(19), a = Array.from({ length: N }, () => r() > .14); for (let i = 180; i < 227; i++)a[i] = true; a[179] = a[227] = false; for (let i = N - 12; i < N; i++)a[i] = true; a[N - 13] = false; return a })();
+        const V = (() => { let best = 0, run = 0, total = 0; done.forEach(d => { run = d ? run + 1 : 0; total += d; best = Math.max(best, run) }); return { total, cur: run, best, rate: Math.round(total / N * 100), month: done.slice(-31).filter(Boolean).length, age: N } })();
+        const STATS = [['total', 'Total repetisi', V.total, ''], ['cur', 'Streak saat ini', V.cur, 'hari'], ['best', 'Streak tertinggi', V.best, 'hari'], ['rate', 'Keberhasilan', V.rate + '%', ''], ['month', 'Bulan ini', V.month, 'hari'], ['age', 'Hari berjalan', V.age, '']];
+        const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const monday = t => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
+
+        const flame = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0-18C3-8 14-6 14 6a14 14 0 0 1-28 0C-14-2-8-5-6-10c3 3 4 5 5 7C3-7 2-12 0-18Z" fill="${c}"/>`;
+        const BADGES = [
+            ['fs', 'First Step', '#2F9E75', '<ellipse cx="25" cy="42" rx="6" ry="10" fill="#fff" transform="rotate(-14 25 42)"/><ellipse cx="40" cy="28" rx="6" ry="10" fill="#fff" transform="rotate(14 40 28)"/>'],
+            ['tb', 'Trailblazer', '#1D8A99', '<path d="M16 54C44 50 14 40 34 34" stroke="#fff" stroke-width="3" stroke-dasharray="4 4" fill="none"/><path d="M38 36V16l14 6-14 6" fill="#FDE047" stroke="#FDE047" stroke-width="2"/>'],
+            ['hc', 'Hill Climber', '#3B82C4', '<circle cx="44" cy="22" r="6" fill="#FDE047"/><path d="M8 52 24 34l10 11 9-12 13 19-24 14Z" fill="#2F9E75"/>'],
+            ['rw', 'Ridge Walker', '#5B63C7', '<path d="M6 52 22 30l8 8 10-18 18 32-26 15Z" fill="#fff" opacity=".85"/><path d="M10 47 22 30l8 8 10-18 14 25" stroke="#FDE047" stroke-width="2.5" fill="none"/>'],
+            ['mt', 'Mountaineer', '#7C55B8', '<path d="M8 52 32 18l24 34-24 14Z" fill="#C9B8E8"/><path d="m32 18-10 14 6-2 4 5 5-5 5 2Z" fill="#fff"/>'],
+            ['hp', 'High Peak', '#B04F8C', '<path d="M14 46 32 16l18 30Z" fill="#E9C6DC"/><path d="m32 16-7 12 5-1 3 4 3-4 4 1Z" fill="#fff"/><path d="M8 50c6-8 14-6 17-2 4-6 14-6 18 0 4-4 12-3 13 2L32 66Z" fill="#fff"/>'],
+            ['sp', 'Spark', '#8A4B2A', '<path d="M32 16 37 31l15 5-15 5-5 15-5-15-15-5 15-5Z" fill="#FDE047"/>'],
+            ['kd', 'Kindling', '#9A3F22', flame(32, 36, .9, '#FB923C') + '<path d="m18 50 28 8m0-8-28 8" stroke="#F1C9A0" stroke-width="5" stroke-linecap="round"/>'],
+            ['fl', 'Flame', '#B53A1C', flame(32, 38, 1.4, '#FDBA74') + flame(32, 45, .7, '#FDE047')],
+            ['bz', 'Blaze', '#8F1F2E', flame(32, 37, 1.7, '#F97316') + flame(32, 44, 1.1, '#FDBA74') + flame(32, 50, .55, '#FEF3C7')]
+        ];
+        const hex = (id) => { const b = BADGES.find(x => x[0] === id); return `<path d="M32 2 60 18v36L32 70 4 54V18Z" fill="${b[2]}" stroke="#F5B400" stroke-width="3"/>${b[3]}` };
+
+        function card(u) {
+            const d = s.theme === 'dark';
+            const bg = d ? '#1A1210' : '#FFFFFF', ink = d ? '#F8F1EC' : '#17100E', mute = d ? '#AE9F97' : '#77695F', empty = d ? '#352924' : '#EAE3DF', line = d ? '#33271F' : '#EDE7E3';
+            const X = 64, W = 772, GX = X + 72, GW = W - 72, cols = Math.min(s.range, 26), P = GW / (cols - .17), cell = P * .83;
+            const last = monday(TODAY), first = last - (s.range - 1) * 7 * DAY;
+            let o = '', y = X;
+
+            if (s.on.name || s.on.date) {
+                o += `<rect x="${X}" y="${y}" width="104" height="104" rx="30" fill="${C}"/><path d="M${X + 52} ${y + 36}c-10-8-22-7-28-4v40c8-3 19-2 28 5 9-7 20-8 28-5V${y + 32}c-6-3-18-4-28 4Zm0 0v41" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`;
+                const f = new Date(Math.max(first, START));
+                if (s.on.name) o += T(196, y + (s.on.date ? 48 : 70), 'Membaca', 52, ink, B);
+                if (s.on.date) o += T(196, y + (s.on.name ? 94 : 65), `${f.getUTCDate()} ${MON[f.getUTCMonth()]} – 31 Des 2026`, 30, mute);
+                y += 104 + 56;
+            }
+
+            const strips = s.range === 52 ? 2 : 1;
+            for (let n = 0; n < strips; n++) {
+                const from = first + n * cols * 7 * DAY;
+                const month = w => new Date(from + (w * 7 + 6) * DAY).getUTCMonth();
+                const marks = []; for (let w = 0; w < cols; w++)if (!w || month(w) !== month(w - 1)) marks.push(w);
+                marks.forEach((w, i) => { if (i === 0 && marks[1] - w < 3) return; if (w > cols - 2) return; o += T(GX + w * P, y + 24, MON[month(w)], 26, mute) });
+                y += 44;
+                [['Sen', 0], ['Rab', 2], ['Jum', 4], ['Min', 6]].forEach(([l, k]) => o += T(X, y + k * P + cell / 2 + 9, l, 26, mute));
+                for (let w = 0; w < cols; w++)for (let k = 0; k < 7; k++) {
+                    const t = from + (w * 7 + k) * DAY; if (t > TODAY) continue;
+                    const before = t < START, hit = !before && done[(t - START) / DAY];
+                    o += `<rect x="${(GX + w * P).toFixed(1)}" y="${(y + k * P).toFixed(1)}" width="${cell.toFixed(1)}" height="${cell.toFixed(1)}" rx="${(cell * .24).toFixed(1)}" fill="${hit ? C : empty}" opacity="${before ? .45 : 1}"/>`;
+                }
+                y += 6 * P + cell + (n < strips - 1 ? 32 : 0);
+            }
+
+            const rule = () => { y += 52; o += `<rect x="${X}" y="${y}" width="${W}" height="2" fill="${line}"/>`; y += 46 };
+            const st = STATS.filter(v => s.on[v[0]]);
+            if (st.length) {
+                rule();
+                const c = st.length <= 3 ? st.length : st.length === 4 ? 2 : 3, cw = W / c, rows = Math.ceil(st.length / c);
+                st.forEach(([, label, val, unit], i) => {
+                    const x = X + (i % c) * cw, yy = y + Math.floor(i / c) * 156;
+                    o += T(x, yy + 58, `${val}${unit ? `<tspan font-size="30" font-weight="500" fill="${mute}" dx="8">${unit}</tspan>` : ''}`, 76, ink, B + ' letter-spacing="-1"') + T(x, yy + 106, label, 30, mute);
+                });
+                y += rows * 156 - 50;
+            }
+
+            const bs = BADGES.filter(b => s.badges.includes(b[0]));
+            if (bs.length) {
+                rule();
+                bs.forEach(([id, name], i) => { const x = X + i * (W / 4); o += `<g transform="translate(${x - 8} ${y}) scale(2)">${hex(id)}</g>` + T(x, y + 184, name, 28, ink, 'font-weight="700"') });
+                y += 190;
+            }
+
+            const h = y + X;
+            return { h, svg: `<rect width="900" height="${h}" rx="56" fill="${bg}" filter="url(#${u}f)"/><rect x="1" y="1" width="898" height="${h - 2}" rx="55" fill="none" stroke="${d ? '#fff' : '#000'}" stroke-opacity=".08" stroke-width="2"/>${o}` };
+        }
+
+        function mark(x, y, color) {
+            const id = 'l' + (++uid);
+            const logo = s.logo
+                ? `<clipPath id="${id}"><rect x="${x}" y="${y}" width="76" height="76" rx="19"/></clipPath><image href="${s.logo}" x="${x}" y="${y}" width="76" height="76" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`
+                : `<rect x="${x}" y="${y}" width="76" height="76" rx="19" fill="#17100E"/>${T(x + 38, y + 45, 'LOGO', 19, '#F97316', 'text-anchor="middle" ' + B)}`;
+            return logo + T(x + 96, y + 53, 'Streakwise', 44, color, B + ' style="paint-order:stroke" stroke="rgba(0,0,0,.18)" stroke-width="3"');
+        }
+
+        function image() {
+            const u = 'i' + (++uid), h = H[s.ratio], bg = BG[s.bg], c = card(u);
+            const minTop = 72, minBottom = 200, k = Math.min(1, (h - minTop - minBottom) / c.h), ch = c.h * k, free = h - ch;
+            /* sisa ruang atas : bawah = 1 : 1,618 */
+            const y = Math.max(minTop, Math.min(free / 2.618, free - minBottom)), x = 540 - 450 * k;
+            return { k, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 ${h}" role="img" aria-label="Pratinjau gambar"><defs><filter id="${u}f" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="26" stdDeviation="30" flood-opacity=".34"/></filter><filter id="${u}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2"/><feColorMatrix type="saturate" values="0"/></filter></defs>${bg.draw(h, u)}<rect width="1080" height="${h}" filter="url(#${u}n)" opacity=".07"/><g transform="translate(${x} ${y}) scale(${k})">${c.svg}</g>${mark(Math.max(72, Math.min(x, 200)), h - 132, bg.wm)}</svg>` };
+        }
+
+        function fit() {
+            const v = $('#prev svg'), st = $('#stage'), h = H[s.ratio];
+            const height = Math.min(st.clientHeight - 18, (st.clientWidth - 32) * h / 1080);
+            v.setAttribute('height', height); v.setAttribute('width', height * 1080 / h);
+        }
+        function draw() {
+            const r = image(); $('#prev').innerHTML = r.svg; fit();
+            $('#hint').textContent = r.k < .75 ? 'Isi padat. Rasio Story lebih mudah dibaca.' : '';
+        }
+
+        const on = v => `aria-pressed="${v}"`;
+        const seg = (label, key, list) => `<div class="opt"><span>${label}</span><div class="seg">${list.map(([v, l, extra = '']) => `<button data-k="${key}" data-v="${v}" ${on(String(s[key]) === String(v))}>${extra}${l}</button>`).join('')}</div></div>`;
+        const shape = (w, h) => `<span class="shape" style="--w:${w}px;--h:${h}px"></span>`;
+        function panel() {
+            const p = $('#panel'), old = p.querySelector('.swatches'), left = old ? old.scrollLeft : 0;
+            if (s.tab === 'bg') {
+                p.innerHTML = `<div class="swatches">${Object.entries(BG).map(([k, b]) => `<button class="sw" data-k="bg" data-v="${k}" ${on(s.bg === k)} aria-label="Latar ${b.name}"><span><svg viewBox="0 0 1080 1530" preserveAspectRatio="xMidYMid slice">${b.draw(1530, 't' + (++uid))}</svg></span>${b.name.replace(' habit', '')}</button>`).join('')}</div>`;
+            } else if (s.tab === 'card') {
+                p.innerHTML = seg('Tema', 'theme', [['dark', 'Gelap'], ['light', 'Terang']]) + seg('Rasio', 'ratio', [['9:16', 'Story', shape(10, 18)], ['4:5', 'Post', shape(14, 17)], ['1:1', 'Kotak', shape(15, 15)]]) + seg('Rentang', 'range', [[13, '3 bln'], [26, '6 bln'], [52, '12 bln']]);
+            } else if (s.tab === 'data') {
+                p.innerHTML = `<div class="grid">${[['name', 'Nama'], ['date', 'Tanggal'], ...STATS.map(v => [v[0], v[1].replace('Total repetisi', 'Repetisi').replace('Streak saat ini', 'Streak').replace('Streak tertinggi', 'Terbaik')])].map(([k, l]) => `<button class="tog" data-on="${k}" ${on(s.on[k])}>${l}</button>`).join('')}</div>`;
+            } else {
+                p.innerHTML = `<div class="count">${s.badges.length} dari 4 dipilih</div><div class="swatches">${BADGES.map(([id, name]) => `<button class="bd" data-b="${id}" ${on(s.badges.includes(id))}><svg viewBox="0 0 64 72">${hex(id)}</svg>${name}</button>`).join('')}</div>`;
+            }
+            const sw = p.querySelector('.swatches'); if (sw) sw.scrollLeft = left;
+        }
+        let tm;
+        const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tm); tm = setTimeout(() => e.classList.remove('on'), 2200) };
+        $('#panel').addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b) return;
+            const d = b.dataset;
+            if (d.on) s.on[d.on] = !s.on[d.on];
+            else if (d.b) {
+                const i = s.badges.indexOf(d.b);
+                if (i >= 0) s.badges.splice(i, 1); else if (s.badges.length < 4) s.badges.push(d.b); else return toast('Maksimal 4 milestone.');
+            } else s[d.k] = d.k === 'range' ? +d.v : d.v;
+            panel(); draw();
+        });
+        $$('[data-tab]').forEach(b => b.onclick = () => { s.tab = b.dataset.tab; $$('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); $('#panel').innerHTML = ''; panel(); fit() });
+        $('#save').onclick = () => toast('Demo: di aplikasi, gambar tersimpan ke galeri.');
+        $('#send').onclick = () => toast('Demo: di aplikasi, menu bagikan Android terbuka.');
+        $('#close').onclick = () => toast('Demo: kembali ke Overview.');
+        addEventListener('resize', fit);
+        panel(); draw();
+    </script>
+</body>
+
+</html>

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { formatUnitDisplay } from '../constants/habitOptions';
+import { t, useLang, useT, type Lang } from '../i18n';
 import type { GoalHistoryEntry } from '../types/habit';
 import {
   buildHeatmapGrid,
@@ -7,7 +9,7 @@ import {
   getHeatmapLevelFill,
   type HeatmapCell,
 } from '../services/heatmap';
-import { formatIndonesianNumber } from '../services/goals';
+import { formatNumber } from '../services/goals';
 import { formatReadableLocalDate } from '../utils/date';
 
 interface HabitHeatmapProps {
@@ -23,17 +25,17 @@ interface HabitHeatmapProps {
   pulseKey?: number;
 }
 
-const FIXED_DAY_LABELS = ['Sen', '', 'Rab', '', 'Jum', '', 'Min'] as const;
-
-function getDetailStatusLabel(cell: HeatmapCell): string {
+function getDetailStatusLabel(cell: HeatmapCell, lang: Lang): string {
+  const dict = t(lang).heatmap;
   if (cell.state === 'pre-start') {
-    return 'Sebelum tanggal mulai';
+    return dict.preStart;
   }
   if (cell.habitType === 'count') {
-    const unitText = cell.unit ? ` ${cell.unit}` : '';
-    return `${formatIndonesianNumber(cell.value)}/${formatIndonesianNumber(cell.target)}${unitText}`;
+    const displayUnit = formatUnitDisplay(cell.unit, cell.target, lang);
+    const unitText = displayUnit ? ` ${displayUnit}` : '';
+    return `${formatNumber(cell.value, lang)}/${formatNumber(cell.target, lang)}${unitText}`;
   }
-  return cell.state === 'checked' ? 'Selesai' : 'Belum selesai';
+  return cell.state === 'checked' ? dict.done : dict.notDone;
 }
 
 const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
@@ -48,6 +50,8 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
   pulseDate = null,
   pulseKey = 0,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -64,8 +68,19 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
       checkIns,
       checkInValues,
       goalHistory,
+      lang,
     });
-  }, [variant, startDate, today, checkIns, checkInValues, goalHistory]);
+  }, [variant, startDate, today, checkIns, checkInValues, goalHistory, lang]);
+
+  const fixedDayLabels = [
+    tr.date.daysShort[0],
+    '',
+    tr.date.daysShort[2],
+    '',
+    tr.date.daysShort[4],
+    '',
+    tr.date.daysShort[6],
+  ];
 
   const monthLabelByCol = useMemo(() => {
     const map = new Map<number, string>();
@@ -120,7 +135,7 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
           viewBox={`0 0 ${totalWidth} ${totalHeight}`}
           width="100%"
           role="img"
-          aria-label="Heatmap konsistensi habit 6 bulan terakhir"
+          aria-label={tr.heatmap.cardAria}
         >
           {grid.cells.map((cell) => {
             const fill = getHeatmapLevelFill(cell.level, colorCssVar);
@@ -150,7 +165,7 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
       <div className="sw-heatmap-fixed-layout">
         <div className="sw-detail-days" aria-hidden="true">
           <span />
-          {FIXED_DAY_LABELS.map((label, idx) => (
+          {fixedDayLabels.map((label, idx) => (
             <span key={idx}>{label}</span>
           ))}
         </div>
@@ -160,7 +175,7 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
           className="sw-heatmap-detail-scroll sw-detail-scroll"
           tabIndex={0}
           role="region"
-          aria-label="Heatmap detail habit"
+          aria-label={tr.heatmap.detailAria}
         >
           <div
             className="sw-detail-grid"
@@ -207,7 +222,7 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
 
                     const isToday = cell.date === today;
                     const isPreStart = cell.state === 'pre-start';
-                    const statusLabel = getDetailStatusLabel(cell);
+                    const statusLabel = getDetailStatusLabel(cell, lang);
                     const cellFill =
                       !isPreStart && cell.level > 0
                         ? getHeatmapLevelFill(cell.level, colorCssVar)
@@ -221,7 +236,7 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
                         style={
                           cellFill ? { backgroundColor: cellFill } : undefined
                         }
-                        aria-label={`${formatReadableLocalDate(cell.date)}, ${statusLabel}`}
+                        aria-label={`${formatReadableLocalDate(cell.date, lang)}, ${statusLabel}`}
                         onClick={() => setSelectedDate(cell.date)}
                       />
                     );
@@ -235,8 +250,8 @@ const HabitHeatmap: React.FC<HabitHeatmapProps> = ({
 
       <p className="sw-detail-cell-info" aria-live="polite">
         {selectedCell
-          ? `${formatReadableLocalDate(selectedCell.date)} · ${getDetailStatusLabel(selectedCell)}`
-          : 'Ketuk kotak untuk melihat tanggalnya.'}
+          ? `${formatReadableLocalDate(selectedCell.date, lang)} · ${getDetailStatusLabel(selectedCell, lang)}`
+          : tr.heatmap.tapHint}
       </p>
     </div>
   );
