@@ -1,3 +1,4 @@
+import { t, type Lang } from '../i18n';
 import type { HabitWithMeta } from '../types/habit';
 import {
   evaluateHabitMilestones,
@@ -25,8 +26,10 @@ export interface CelebrationItem {
 export function formatBadgeRequirement(
   category: MilestoneCategory,
   target: number,
+  lang: Lang = 'id',
 ): string {
-  return category === 'streak' ? `${target} hari` : `${target} repetisi`;
+  const units = t(lang).units;
+  return category === 'streak' ? units.days(target) : units.repetitions(target);
 }
 
 /**

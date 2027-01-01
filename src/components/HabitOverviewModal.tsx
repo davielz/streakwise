@@ -24,9 +24,9 @@ import {
 import {
   HABIT_COLOR_MAP,
   formatReminderOffsetLabel,
-  formatTimeDisplayId,
   getHabitIconSrc,
 } from '../constants/habitOptions';
+import { useLang, useT } from '../i18n';
 import { formatCheckModeLabel, formatGoalSummary } from '../services/goals';
 import { formatFrequencySummary } from '../services/habitForm';
 import {
@@ -37,7 +37,7 @@ import { getActiveSnooze } from '../services/pauses';
 import { isHabitScheduledOnDate } from '../services/schedule';
 import { calculateHabitStats } from '../services/stats';
 import type { HabitWithMeta } from '../types/habit';
-import { formatReadableLocalDate } from '../utils/date';
+import { formatReadableLocalDate, formatTimeDisplay } from '../utils/date';
 import EditDatesModal from './EditDatesModal';
 import HabitAllMilestonesModal from './HabitAllMilestonesModal';
 import HabitHeatmap from './HabitHeatmap';
@@ -84,6 +84,8 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   onEndSnooze,
   onArchive,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const [popoverEvent, setPopoverEvent] = useState<Event | undefined>(undefined);
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [isEditDatesOpen, setIsEditDatesOpen] = useState(false);
@@ -198,15 +200,15 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
           <IonButtons slot="end">
             <IonButton
               className="sw-icon-btn"
-              aria-label="Bagikan habit"
-              onClick={() => setToastMessage('Bagikan habit: Segera Hadir')}
+              aria-label={tr.overview.shareHabitAria}
+              onClick={() => setToastMessage(tr.overview.shareComingSoon)}
             >
               <IonIcon slot="icon-only" icon={shareSocialOutline} aria-hidden="true" />
             </IonButton>
             <IonButton
               ref={menuBtnRef}
               className="sw-icon-btn"
-              aria-label="Menu lainnya"
+              aria-label={tr.overview.moreMenuAria}
               onClick={(e) => {
                 setPopoverEvent(e.nativeEvent);
                 setIsPopoverOpen(true);
@@ -216,7 +218,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             </IonButton>
             <IonButton
               className="sw-icon-btn"
-              aria-label="Tutup overview"
+              aria-label={tr.overview.closeAria}
               onClick={onClose}
             >
               <IonIcon slot="icon-only" icon={closeOutline} aria-hidden="true" />
@@ -245,11 +247,11 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
           {activeSnooze && (
             <div className="sw-snooze-banner">
               <div className="sw-snooze-banner-text">
-                <strong>Sedang ditunda</strong>
+                <strong>{tr.common.snoozed}</strong>
                 <span>
                   {activeSnooze.endDate
-                    ? `Sampai ${formatReadableLocalDate(activeSnooze.endDate)}`
-                    : 'Aktif'}
+                    ? tr.overview.untilDate(formatReadableLocalDate(activeSnooze.endDate, lang))
+                    : tr.overview.active}
                 </span>
               </div>
               <IonButton
@@ -258,7 +260,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                 color="primary"
                 onClick={() => void onEndSnooze(habit.id)}
               >
-                Akhiri penundaan
+                {tr.common.endSnooze}
               </IonButton>
             </div>
           )}
@@ -273,10 +275,10 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                   onClick={() => setIsEditDatesOpen(true)}
                 >
                   <IonIcon icon={pencilOutline} aria-hidden="true" />
-                  <span>Edit</span>
+                  <span>{tr.overview.edit}</span>
                 </button>
                 <span className="sw-overview-reps-count">
-                  {stats.totalRepetitions} repetisi
+                  {tr.units.repetitions(stats.totalRepetitions)}
                 </span>
               </div>
 
@@ -295,74 +297,76 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
 
           {/* Info habit */}
           <section className="sw-overview-section">
-            <h2 className="sw-section-heading">Info habit</h2>
+            <h2 className="sw-section-heading">{tr.overview.infoTitle}</h2>
             <div className="sw-card-surface sw-info-list">
               {habit.description && (
                 <div className="sw-info-row">
-                  <span className="sw-info-label">Deskripsi</span>
+                  <span className="sw-info-label">{tr.habitForm.descriptionLabel}</span>
                   <span className="sw-info-value">{habit.description}</span>
                 </div>
               )}
               <div className="sw-info-row">
-                <span className="sw-info-label">Tipe</span>
+                <span className="sw-info-label">{tr.overview.typeLabel}</span>
                 <span className="sw-info-value">
                   {habit.currentGoal.habitType === 'count'
-                    ? 'Hitungan'
-                    : 'Ya/Tidak'}
+                    ? tr.habit.count
+                    : tr.habit.yesNo}
                 </span>
               </div>
               {habit.currentGoal.habitType === 'count' && (
                 <>
                   <div className="sw-info-row">
-                    <span className="sw-info-label">Target</span>
+                    <span className="sw-info-label">{tr.overview.targetLabel}</span>
                     <span className="sw-info-value">
-                      {formatGoalSummary(habit.currentGoal)}
+                      {formatGoalSummary(habit.currentGoal, lang)}
                     </span>
                   </div>
                   <div className="sw-info-row">
-                    <span className="sw-info-label">Cara check</span>
+                    <span className="sw-info-label">{tr.habit.checkMode}</span>
                     <span className="sw-info-value">
-                      {formatCheckModeLabel(habit.checkMode)}
+                      {formatCheckModeLabel(habit.checkMode, lang)}
                     </span>
                   </div>
                 </>
               )}
               <div className="sw-info-row">
-                <span className="sw-info-label">Frekuensi</span>
+                <span className="sw-info-label">{tr.overview.frequencyLabel}</span>
                 <span className="sw-info-value">
-                  {formatFrequencySummary(habit.currentFrequency)}
+                  {formatFrequencySummary(habit.currentFrequency, lang)}
                 </span>
               </div>
               <div className="sw-info-row">
-                <span className="sw-info-label">Tanggal mulai</span>
+                <span className="sw-info-label">{tr.overview.startDateLabel}</span>
                 <span className="sw-info-value">
-                  {formatReadableLocalDate(habit.startDate)}
+                  {formatReadableLocalDate(habit.startDate, lang)}
                 </span>
               </div>
               <div className="sw-info-row">
-                <span className="sw-info-label">Tanggal dibuat</span>
+                <span className="sw-info-label">{tr.overview.createdDateLabel}</span>
                 <span className="sw-info-value">
-                  {formatReadableLocalDate(createdDateStr)}
+                  {formatReadableLocalDate(createdDateStr, lang)}
                 </span>
               </div>
               <div className="sw-info-row">
-                <span className="sw-info-label">Waktu kebiasaan</span>
+                <span className="sw-info-label">{tr.habit.habitTime}</span>
                 <span className="sw-info-value">
                   {habit.habitTimes.length > 0
                     ? [...habit.habitTimes]
                         .map((t) => t.time)
                         .sort()
-                        .map(formatTimeDisplayId)
+                        .map((val) => formatTimeDisplay(val, lang))
                         .join(', ')
-                    : '09.00'}
+                    : formatTimeDisplay('09:00', lang)}
                 </span>
               </div>
               <div className="sw-info-row">
-                <span className="sw-info-label">Pengingat</span>
+                <span className="sw-info-label">{tr.overview.reminderLabel}</span>
                 <span className="sw-info-value">
                   {habit.reminderEnabled
-                    ? `Aktif · ${formatReminderOffsetLabel(habit.reminderOffsetMin)}`
-                    : 'Mati'}
+                    ? tr.overview.reminderActive(
+                        formatReminderOffsetLabel(habit.reminderOffsetMin, lang),
+                      )
+                    : tr.overview.off}
                 </span>
               </div>
             </div>
@@ -370,7 +374,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
 
           {/* Statistik (PRD 5.4) */}
           <section className="sw-overview-section">
-            <h2 className="sw-section-heading">Statistik</h2>
+            <h2 className="sw-section-heading">{tr.overview.statsTitle}</h2>
             <HabitOverviewStats
               stats={stats}
               isSnoozed={activeSnooze !== null}
@@ -383,9 +387,12 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
           <section className="sw-overview-section">
             <div className="sw-overview-heatmap-bar">
               <div className="sw-milestones-head-left">
-                <h2 className="sw-section-heading">Milestones</h2>
+                <h2 className="sw-section-heading">{tr.overview.milestonesTitle}</h2>
                 <span className="sw-overview-reps-count">
-                  {milestones.totalAchieved}/{milestones.totalBadges} diraih
+                  {tr.overview.achievedCount(
+                    milestones.totalAchieved,
+                    milestones.totalBadges,
+                  )}
                 </span>
               </div>
               <IonButton
@@ -393,25 +400,25 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                 size="small"
                 onClick={() => setIsAllMilestonesOpen(true)}
               >
-                Lihat semua
+                {tr.common.seeAll}
               </IonButton>
             </div>
 
             <div className="sw-card-surface sw-milestones-card">
               {[
                 {
-                  title: 'Total repetisi',
-                  unit: 'repetisi',
+                  title: tr.stats.totalRepetitions,
+                  formatTarget: tr.units.repetitions,
                   track: milestones.repetitions,
                   rowRef: repsRowRef,
                 },
                 {
-                  title: 'Streak terpanjang',
-                  unit: 'hari',
+                  title: tr.overview.longestStreak,
+                  formatTarget: tr.units.days,
                   track: milestones.streak,
                   rowRef: streakRowRef,
                 },
-              ].map(({ title, unit, track, rowRef }) => {
+              ].map(({ title, formatTarget, track, rowRef }) => {
                 const compactBadges = getCompactTrackBadges(track.badges);
                 return (
                   <div key={track.category} className="sw-milestone-track">
@@ -420,14 +427,14 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                       <span className="sw-caption">
                         {track.nextTarget
                           ? `${track.currentValue}/${track.nextTarget.target} → ${track.nextTarget.name}`
-                          : 'Semua sudah diraih'}
+                          : tr.overview.allAchieved}
                       </span>
                     </div>
 
                     <div
                       className="sw-milestone-progress"
                       role="progressbar"
-                      aria-label={`Progres ${title}`}
+                      aria-label={tr.overview.progressAria(title)}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={track.progressPercent}
@@ -449,7 +456,9 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
                           name={badge.name}
                           achieved={badge.achieved}
                           subtitle={
-                            badge.achieved ? 'Diraih' : `${badge.target} ${unit}`
+                            badge.achieved
+                              ? tr.overview.achievedLabel
+                              : formatTarget(badge.target)
                           }
                           size="md"
                         />
@@ -478,7 +487,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             }}
           >
             <IonIcon slot="start" icon={createOutline} aria-hidden="true" />
-            Edit
+            {tr.overview.edit}
           </IonItem>
           <IonItem
             button
@@ -489,7 +498,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             }}
           >
             <IonIcon slot="start" icon={pauseCircleOutline} aria-hidden="true" />
-            Tunda
+            {tr.common.snooze}
           </IonItem>
           <IonItem
             button
@@ -500,7 +509,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             }}
           >
             <IonIcon slot="start" icon={archiveOutline} aria-hidden="true" />
-            Arsipkan
+            {tr.common.archiveAction}
           </IonItem>
         </IonList>
       </IonPopover>

@@ -8,7 +8,7 @@ import HabitFormModal from '../components/HabitFormModal';
 import HabitOverviewModal from '../components/HabitOverviewModal';
 import TotalInputSheet from '../components/TotalInputSheet';
 import WeeklyCalendar from '../components/WeeklyCalendar';
-import { useT } from '../i18n';
+import { useLang, useT } from '../i18n';
 import { getAvailableUnitOptions } from '../services/habitForm';
 import {
   classifyCheckFeedback,
@@ -26,6 +26,7 @@ import { useHabitStore } from '../store/useHabitStore';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 
 const HabitsPage: React.FC = () => {
+  const lang = useLang();
   const tr = useT();
   const habits = useHabitStore((s) => s.habits);
   const archivedHabits = useHabitStore((s) => s.archivedHabits);
@@ -77,8 +78,8 @@ const HabitsPage: React.FC = () => {
   );
 
   const dailySummary = useMemo(
-    () => calculateDailySummary(habits, selectedDate, today),
-    [habits, selectedDate, today],
+    () => calculateDailySummary(habits, selectedDate, today, lang),
+    [habits, selectedDate, today, lang],
   );
 
   const visibleItems = useMemo(() => {

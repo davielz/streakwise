@@ -12,6 +12,7 @@ import {
 import { trophyOutline } from 'ionicons/icons';
 import MilestoneBadge from '../components/MilestoneBadge';
 import { HABIT_COLOR_MAP, getHabitIconSrc } from '../constants/habitOptions';
+import { useLang, useT } from '../i18n';
 import { evaluateHabitMilestones } from '../services/milestones';
 import { getAchievedMilestones } from '../services/progress';
 import { calculateHabitStats } from '../services/stats';
@@ -19,6 +20,8 @@ import { useHabitStore } from '../store/useHabitStore';
 import { formatReadableLocalDate } from '../utils/date';
 
 const MilestonesPage: React.FC = () => {
+  const lang = useLang();
+  const tr = useT();
   const habits = useHabitStore((s) => s.habits);
   const today = useHabitStore((s) => s.today);
 
@@ -48,9 +51,13 @@ const MilestonesPage: React.FC = () => {
       <IonHeader className="ion-no-border">
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/progress" text="" aria-label="Kembali" />
+            <IonBackButton
+              defaultHref="/tabs/progress"
+              text=""
+              aria-label={tr.common.back}
+            />
           </IonButtons>
-          <IonTitle>Semua milestone</IonTitle>
+          <IonTitle>{tr.milestones.allTitle}</IonTitle>
         </IonToolbar>
       </IonHeader>
 
@@ -62,13 +69,13 @@ const MilestonesPage: React.FC = () => {
               className="sw-empty-icon"
               aria-hidden="true"
             />
-            <p className="sw-empty-subtitle">Belum ada milestone diraih</p>
+            <p className="sw-empty-subtitle">{tr.milestones.empty}</p>
           </div>
         ) : (
           <div className="sw-progress-body">
             <section className="sw-overview-section">
               <h2 className="sw-section-heading">
-                Diraih ({achieved.length})
+                {tr.milestones.achievedHeading(achieved.length)}
               </h2>
               <div className="sw-card-surface sw-recent-milestones">
                 {achieved.map((item) => (
@@ -83,9 +90,9 @@ const MilestonesPage: React.FC = () => {
                     <div className="sw-habit-info">
                       <span className="sw-ranking-name">{item.badgeName}</span>
                       <span className="sw-caption">
-                        {item.habitName} · target {item.target}
+                        {item.habitName} · {tr.milestones.targetValue(item.target)}
                         {item.achievedDate
-                          ? ` · ${formatReadableLocalDate(item.achievedDate)}`
+                          ? ` · ${formatReadableLocalDate(item.achievedDate, lang)}`
                           : ''}
                       </span>
                     </div>
@@ -95,7 +102,9 @@ const MilestonesPage: React.FC = () => {
             </section>
 
             <section className="sw-overview-section">
-              <h2 className="sw-section-heading">Per habit</h2>
+              <h2 className="sw-section-heading">
+                {tr.milestones.perHabitHeading}
+              </h2>
               {perHabit.map(({ habit, evaluation }) => {
                 const colorOption =
                   HABIT_COLOR_MAP[habit.color] ?? HABIT_COLOR_MAP.orange;
@@ -131,8 +140,10 @@ const MilestonesPage: React.FC = () => {
                           achieved={badge.achieved}
                           subtitle={
                             badge.achieved
-                              ? 'Diraih'
-                              : `${badge.target} ${badge.category === 'streak' ? 'hari' : 'repetisi'}`
+                              ? tr.overview.achievedLabel
+                              : badge.category === 'streak'
+                                ? tr.units.days(badge.target)
+                                : tr.units.repetitions(badge.target)
                           }
                           size="md"
                         />

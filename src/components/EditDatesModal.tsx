@@ -14,8 +14,10 @@ import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons';
 import {
   HABIT_COLOR_MAP,
   WEEKDAYS,
+  formatUnitDisplay,
   getContrastIconColor,
 } from '../constants/habitOptions';
+import { useLang, useT } from '../i18n';
 import { getHeatmapLevel, getHeatmapLevelFill } from '../services/heatmap';
 import { formatLocalDate, getWeekdayNumber, parseLocalDate } from '../utils/date';
 
@@ -31,7 +33,7 @@ interface IonBackButtonEvent extends Event {
 import type { GoalHistoryEntry, HabitColorKey } from '../types/habit';
 import {
   datesToCheckInValues,
-  formatIndonesianNumber,
+  formatNumber,
   getCheckInValueOnDate,
   getEffectiveGoalOnDate,
 } from '../services/goals';
@@ -53,21 +55,6 @@ interface EditDatesModalProps {
   onClose: () => void;
 }
 
-const MONTH_FULL_ID = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-] as const;
-
 const EDIT_DATES_BACK_PRIORITY = 115;
 
 const EditDatesModal: React.FC<EditDatesModalProps> = ({
@@ -85,6 +72,8 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
   onSetDateValue,
   onClose,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const [cursorMonth, setCursorMonth] = useState<Date>(() =>
     startOfMonth(parseLocalDate(today)),
   );
@@ -145,16 +134,16 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
     return cells;
   }, [cursorMonth, startDate, today]);
 
-  const monthLabel = `${MONTH_FULL_ID[cursorMonth.getMonth()]} ${cursorMonth.getFullYear()}`;
+  const monthLabel = `${tr.date.monthsFull[cursorMonth.getMonth()]} ${cursorMonth.getFullYear()}`;
 
   return (
     <IonModal isOpen={isOpen} onDidDismiss={onClose}>
       <IonHeader className="ion-no-border">
         <IonToolbar>
-          <IonTitle>Edit tanggal</IonTitle>
+          <IonTitle>{tr.editDates.title}</IonTitle>
           <IonButtons slot="end">
             <IonButton strong color="primary" onClick={onClose}>
-              Selesai
+              {tr.common.done}
             </IonButton>
           </IonButtons>
         </IonToolbar>
@@ -168,7 +157,7 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
             <IonButton
               fill="clear"
               className="sw-icon-btn"
-              aria-label="Bulan sebelumnya"
+              aria-label={tr.editDates.prevMonthAria}
               disabled={!canGoPrev}
               onClick={() => setCursorMonth((m) => addMonths(m, -1))}
             >
@@ -178,7 +167,7 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
             <IonButton
               fill="clear"
               className="sw-icon-btn"
-              aria-label="Bulan berikutnya"
+              aria-label={tr.editDates.nextMonthAria}
               disabled={!canGoNext}
               onClick={() => setCursorMonth((m) => addMonths(m, 1))}
             >
@@ -189,7 +178,7 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
           <div className="sw-month-grid-head" aria-hidden="true">
             {WEEKDAYS.map((w) => (
               <span key={w.value} className="sw-month-weekday">
-                {w.shortLabel}
+                {tr.date.daysShort[w.value - 1]}
               </span>
             ))}
           </div>
@@ -216,12 +205,17 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
               const isChecked = cellLevel === 4;
               const isPartial = cellLevel > 0 && cellLevel < 4;
               const isToday = cell.date === today;
-              const unitText = cellGoal.unit ? ` ${cellGoal.unit}` : '';
+              const displayUnit = formatUnitDisplay(cellGoal.unit, cellGoal.target, lang);
+              const unitText = displayUnit ? ` ${displayUnit}` : '';
               const statusAria =
                 cellGoal.habitType === 'count'
-                  ? `, ${formatIndonesianNumber(cellValue)} dari ${formatIndonesianNumber(cellGoal.target)}${unitText}`
+                  ? `, ${tr.editDates.ofTarget(
+                      formatNumber(cellValue, lang),
+                      formatNumber(cellGoal.target, lang),
+                      unitText,
+                    )}`
                   : isChecked
-                    ? ', selesai'
+                    ? `, ${tr.heatmap.done}`
                     : '';
               const colorHex =
                 HABIT_COLOR_MAP[habitColor]?.hex ?? HABIT_COLOR_MAP.orange.hex;
@@ -247,7 +241,7 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
                   className={`sw-month-cell${isChecked ? ' is-checked' : ''}${isPartial ? ' is-partial' : ''}${isToday ? ' is-today' : ''}`}
                   style={cellStyle}
                   disabled={cell.disabled}
-                  aria-label={`${cell.date}${statusAria}${cell.disabled ? ', terkunci' : ''}`}
+                  aria-label={`${cell.date}${statusAria}${cell.disabled ? `, ${tr.editDates.lockedAria}` : ''}`}
                   aria-pressed={cellGoal.habitType === 'yes_no' ? isChecked : undefined}
                   onClick={() => {
                     if (cellGoal.habitType === 'count' && onSetDateValue) {
@@ -263,9 +257,7 @@ const EditDatesModal: React.FC<EditDatesModalProps> = ({
             })}
           </div>
 
-          <p className="sw-caption">
-            Tanggal sebelum tanggal mulai dan masa depan terkunci.
-          </p>
+          <p className="sw-caption">{tr.editDates.note}</p>
         </div>
       </IonContent>
 

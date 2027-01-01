@@ -2,8 +2,10 @@ import React from 'react';
 import { IonContent, IonIcon, IonPage } from '@ionic/react';
 import { shieldCheckmarkOutline } from 'ionicons/icons';
 import AppHeader from '../components/AppHeader';
+import { useT } from '../i18n';
 
 const AppBlockPage: React.FC = () => {
+  const tr = useT();
   return (
     <IonPage>
       <AppHeader />
@@ -14,8 +16,8 @@ const AppBlockPage: React.FC = () => {
             className="sw-empty-icon"
             aria-hidden="true"
           />
-          <h1 className="sw-empty-title">Blokir Aplikasi</h1>
-          <p className="sw-empty-subtitle">Segera Hadir</p>
+          <h1 className="sw-empty-title">{tr.nav.appBlock}</h1>
+          <p className="sw-empty-subtitle">{tr.nav.comingSoon}</p>
         </div>
       </IonContent>
     </IonPage>

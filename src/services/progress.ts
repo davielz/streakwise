@@ -6,10 +6,11 @@ import {
   startOfMonth,
   startOfYear,
 } from 'date-fns';
+import { t, type Lang } from '../i18n';
 import type { HabitWithMeta } from '../types/habit';
 import {
+  formatDateWithoutYear,
   formatLocalDate,
-  formatReadableLocalDate,
   getShortDayLabel,
   getWeekdayNumber,
   parseLocalDate,
@@ -25,21 +26,6 @@ import { getEffectiveFrequencyOnDate } from './schedule';
 import { calculateHabitStats, isPausedOnDate } from './stats';
 
 export type ProgressPeriod = 'week' | 'month' | 'year';
-
-const MONTH_SHORT_ID = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-] as const;
 
 export interface PeriodBounds {
   start: string;
@@ -253,7 +239,9 @@ export function calculateDailySummary(
   habits: readonly HabitWithMeta[],
   selectedDate: string,
   today: string,
+  lang: Lang = 'id',
 ): DailySummary {
+  const dict = t(lang).summary;
   const activeHabits = habits.filter((h) => h.archivedAt === null);
   const { scheduled: total, completed } = getDailyPerfectInfo(
     activeHabits,
@@ -262,7 +250,7 @@ export function calculateDailySummary(
   const isToday = selectedDate === today;
   const isAllDone = total > 0 && completed === total;
   const ratio = total > 0 ? Math.min(1, completed / total) : 0;
-  const shortDate = formatReadableLocalDate(selectedDate).replace(/ \d{4}$/, '');
+  const shortDate = formatDateWithoutYear(selectedDate, lang);
 
   if (total === 0) {
     return {
@@ -273,8 +261,8 @@ export function calculateDailySummary(
       isToday,
       title: null,
       subtitle: isToday
-        ? 'Tidak ada jadwal hari ini.'
-        : `Tidak ada jadwal · ${shortDate}`,
+        ? dict.nothingScheduled
+        : dict.nothingScheduledDate(shortDate),
     };
   }
 
@@ -282,11 +270,11 @@ export function calculateDailySummary(
   if (!isToday) {
     subtitle = shortDate;
   } else if (completed === 0) {
-    subtitle = 'Mulai dari satu langkah kecil.';
+    subtitle = dict.startSmall;
   } else if (isAllDone) {
-    subtitle = 'Puncak hari ini tercapai.';
+    subtitle = dict.reachedSummit;
   } else {
-    subtitle = 'Tinggal sedikit lagi.';
+    subtitle = dict.almostThere;
   }
 
   return {
@@ -295,7 +283,7 @@ export function calculateDailySummary(
     ratio,
     isAllDone,
     isToday,
-    title: `${completed} dari ${total} selesai`,
+    title: dict.progressOf(completed, total),
     subtitle,
   };
 }
@@ -304,6 +292,7 @@ export function calculateProgressSummary(
   habits: readonly HabitWithMeta[],
   period: ProgressPeriod,
   today: string,
+  lang: Lang = 'id',
 ): ProgressSummary {
   const activeHabits = habits.filter((h) => h.archivedAt === null);
   const hasAnyCheckIn = activeHabits.some((h) =>
@@ -384,7 +373,7 @@ export function calculateProgressSummary(
         (acc, h) => acc + (completedByHabitId.get(h.id)?.has(dStr) ? 1 : 0),
         0,
       );
-      barData.push({ key: dStr, label: getShortDayLabel(dStr), value });
+      barData.push({ key: dStr, label: getShortDayLabel(dStr, lang), value });
       cursor = addDays(cursor, 1);
     }
   } else if (period === 'month') {
@@ -413,7 +402,7 @@ export function calculateProgressSummary(
         }
         return acc + count;
       }, 0);
-      barData.push({ key: prefix, label: MONTH_SHORT_ID[month], value });
+      barData.push({ key: prefix, label: t(lang).date.monthsShort[month] ?? '', value });
     }
   }
 
@@ -446,7 +435,9 @@ export interface CombinedHeatmapGrid {
 export function buildCombinedHeatmap(
   habits: readonly HabitWithMeta[],
   today: string,
+  lang: Lang = 'id',
 ): CombinedHeatmapGrid {
+  const monthsShort = t(lang).date.monthsShort;
   const activeHabits = habits.filter((h) => h.archivedAt === null);
   const { rangeStart, rangeEnd } = getRollingHeatmapRange(today, 12);
   const gridStart = parseLocalDate(rangeStart);
@@ -502,7 +493,7 @@ export function buildCombinedHeatmap(
     if (monthKey !== lastLabeledMonth) {
       const monthIdx = Number(weekFirstDate.slice(5, 7)) - 1;
       monthLabels.push({
-        label: MONTH_SHORT_ID[monthIdx] ?? '',
+        label: monthsShort[monthIdx] ?? '',
         col,
       });
       lastLabeledMonth = monthKey;

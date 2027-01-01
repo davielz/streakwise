@@ -29,6 +29,12 @@ import {
   validateHabitForm,
 } from './habitForm';
 import {
+  formatNotificationBody,
+} from './notifications';
+import {
+  validateBackupBytes,
+} from './backup';
+import {
   formatCheckModeLabel,
   formatGoalSummary,
   formatGoalValue,
@@ -225,6 +231,25 @@ describe('localized formatting (PRD 4.7)', () => {
     expect(resolveCustomUnitInput('   ', undefined, 'en')).toEqual({
       ok: false,
       error: 'Enter a unit name (1–12 characters).',
+    });
+  });
+
+  it('localizes notification body and backup validation errors', () => {
+    expect(formatNotificationBody('09:00', 0, 'id')).toBe('Saatnya pukul 09.00');
+    expect(formatNotificationBody('09:00', 0, 'en')).toBe("It's time: 09:00");
+    expect(formatNotificationBody('09:00', 5, 'id')).toBe('5 menit lagi, pukul 09.00');
+    expect(formatNotificationBody('09:00', 5, 'en')).toBe('In 5 minutes, at 09:00');
+    expect(formatNotificationBody('09:00', 60, 'id')).toBe('1 jam lagi, pukul 09.00');
+    expect(formatNotificationBody('09:00', 60, 'en')).toBe('In 1 hour, at 09:00');
+
+    const bad = new TextEncoder().encode('not a backup');
+    expect(validateBackupBytes(bad, 'id')).toEqual({
+      ok: false,
+      error: 'File ini bukan cadangan Streakwise.',
+    });
+    expect(validateBackupBytes(bad, 'en')).toEqual({
+      ok: false,
+      error: 'This file is not a Streakwise backup.',
     });
   });
 });

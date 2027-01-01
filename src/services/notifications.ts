@@ -226,13 +226,14 @@ export function buildHabitNotificationPlans(
   return plans;
 }
 
-export async function ensureNotificationChannel(): Promise<void> {
+export async function ensureNotificationChannel(lang: Lang = 'id'): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
+  const dict = t(lang).notifications;
   try {
     await LocalNotifications.createChannel({
       id: REMINDER_CHANNEL_ID,
-      name: 'Pengingat habit',
-      description: 'Notifikasi pengingat harian habit Streakwise',
+      name: dict.channelName,
+      description: dict.channelDesc,
       importance: 3,
       vibration: true,
     });
@@ -305,7 +306,7 @@ export async function syncHabitNotifications(
     return { permissionGranted: false, scheduledCount: 0 };
   }
 
-  await ensureNotificationChannel();
+  await ensureNotificationChannel(options.lang ?? 'id');
   await cancelAllScheduledNotifications();
 
   const notifications: LocalNotificationSchema[] = plans.map((plan) => {
