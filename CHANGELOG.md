@@ -2,6 +2,22 @@
 
 Semua perubahan penting pada proyek **Streakwise** dicatat di dokumen ini.
 
+## [1.4.0] - 2027-01-01
+
+Dukungan dua bahasa (Indonesia & Inggris), layar pilih bahasa, logo top bar membulat, dan fitur bagikan kebiasaan sebagai gambar PNG.
+
+### Ditambahkan
+- Dukungan Bahasa Indonesia (`id`) dan Bahasa Inggris (`en`) di seluruh antarmuka, format angka/tanggal/jam, pesan error, notifikasi, dan gambar share melalui kamus terpusat `src/i18n/`.
+- Layar pilih bahasa (`LanguagePickerPage`) dengan ilustrasi gunung dan animasi (mendukung `prefers-reduced-motion`), tampil satu kali saat pertama dipakai atau setelah memperbarui dari versi lama.
+- Pilihan **Bahasa / Language** di halaman Pengaturan yang berlaku langsung tanpa memulai ulang, termasuk pembaruan jadwal dan channel notifikasi.
+- Fitur **Bagikan kebiasaan** (`ShareModal` & `ShareImage`): 8 latar SVG prosedural (termasuk `Warna habit`), 3 rasio (Story, Post, Kotak), tema card Gelap/Terang, rentang 3/6/12 bulan, toggle data, pilihan hingga 4 badge milestone, serta watermark tetap di kiri bawah.
+- Unduh PNG ke galeri (`Pictures/Streakwise/` via `@capgo/capacitor-media-saver` 9) dan bagikan ke aplikasi lain lewat cache.
+
+### Diubah
+- Logo top bar (`.sw-brand-logo`) menggunakan sudut membulat `border-radius: 8px`.
+- Aturan impor cadangan: mempertahankan bahasa aktif bila file cadangan tidak memuat kunci `language`.
+- Versi aplikasi menjadi `1.4.0` (`versionCode 5`).
+
 ## [1.0.0] - 2026-12-28
 
 Rilis perdana Streakwise untuk Android (offline-first).

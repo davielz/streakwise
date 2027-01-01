@@ -25,8 +25,8 @@ import {
 } from 'ionicons/icons';
 import { useTheme } from '../components/ThemeContext';
 import { habitRepository } from '../db/habitRepository';
+import { useLang, useT, type Lang } from '../i18n';
 import {
-  BACKUP_SUCCESS_RESTORED,
   buildBackupArchive,
   exportBackupFile,
   validateBackupBytes,
@@ -38,7 +38,11 @@ import type { ThemePreference } from '../services/theme';
 import { useHabitStore } from '../store/useHabitStore';
 
 const SettingsPage: React.FC = () => {
+  const lang = useLang();
+  const tr = useT();
   const { preference, systemPrefersDark, setPreference } = useTheme();
+  const language = useHabitStore((s) => s.language);
+  const setLanguage = useHabitStore((s) => s.setLanguage);
   const notificationsEnabled = useHabitStore((s) => s.notificationsEnabled);
   const setNotificationsEnabled = useHabitStore((s) => s.setNotificationsEnabled);
   const replaceAllData = useHabitStore((s) => s.replaceAllData);
@@ -53,19 +57,17 @@ const SettingsPage: React.FC = () => {
   const [showAbout, setShowAbout] = useState(false);
 
   const systemLabel = systemPrefersDark
-    ? 'Sistem (Saat ini gelap)'
-    : 'Sistem (Saat ini terang)';
+    ? tr.settings.systemDark
+    : tr.settings.systemLight;
 
   const handleToggleNotifications = async (checked: boolean) => {
     try {
       const ok = await setNotificationsEnabled(checked);
       if (checked && !ok) {
-        setErrorMessage(
-          'Izin notifikasi ditolak. Aktifkan izin notifikasi untuk Streakwise melalui Pengaturan Android.',
-        );
+        setErrorMessage(tr.settings.notifDenied);
       }
     } catch {
-      setErrorMessage('Gagal memperbarui pengaturan notifikasi.');
+      setErrorMessage(tr.settings.notifUpdateFailed);
     }
   };
 
@@ -74,13 +76,13 @@ const SettingsPage: React.FC = () => {
       const tables = await habitRepository.exportAllData();
       const now = new Date();
       const archive = buildBackupArchive(tables, __APP_VERSION__, now);
-      const { fileName, canceled } = await exportBackupFile(archive, now);
+      const { fileName, canceled } = await exportBackupFile(archive, now, lang);
       if (!canceled) {
-        setToastMessage(`Cadangan siap: ${fileName}`);
+        setToastMessage(tr.settings.exportReady(fileName));
       }
     } catch (err) {
       const detail = err instanceof Error ? err.message : '';
-      setErrorMessage(`Gagal mengekspor data.${detail ? ` ${detail}` : ''}`);
+      setErrorMessage(tr.settings.exportFailed(detail));
     }
   };
 
@@ -93,14 +95,14 @@ const SettingsPage: React.FC = () => {
 
     try {
       const buffer = await file.arrayBuffer();
-      const result = validateBackupBytes(new Uint8Array(buffer));
+      const result = validateBackupBytes(new Uint8Array(buffer), lang);
       if (!result.ok) {
         setErrorMessage(result.error);
         return;
       }
       setPendingImport({ payload: result.payload, summary: result.summary });
     } catch {
-      setErrorMessage('File cadangan rusak.');
+      setErrorMessage(tr.backup.errCorrupted);
     }
   };
 
@@ -111,12 +113,10 @@ const SettingsPage: React.FC = () => {
 
     try {
       await replaceAllData(payload.data, payload.modules);
-      setToastMessage(BACKUP_SUCCESS_RESTORED);
+      setToastMessage(tr.backup.successRestored);
     } catch (err) {
       const detail = err instanceof Error ? err.message : '';
-      setErrorMessage(
-        `Impor gagal, data lama tidak berubah.${detail ? ` ${detail}` : ''}`,
-      );
+      setErrorMessage(tr.settings.importFailed(detail));
     }
   };
 
@@ -125,15 +125,19 @@ const SettingsPage: React.FC = () => {
       <IonHeader className="ion-no-border">
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/habits" text="" aria-label="Kembali" />
+            <IonBackButton
+              defaultHref="/tabs/habits"
+              text=""
+              aria-label={tr.common.back}
+            />
           </IonButtons>
-          <IonTitle>Pengaturan</IonTitle>
+          <IonTitle>{tr.common.settings}</IonTitle>
         </IonToolbar>
       </IonHeader>
 
       <IonContent fullscreen>
         {/* Tema */}
-        <h2 className="sw-settings-section-title">Tema</h2>
+        <h2 className="sw-settings-section-title">{tr.theme.label}</h2>
         <IonList inset>
           <IonRadioGroup
             value={preference}
@@ -151,19 +155,46 @@ const SettingsPage: React.FC = () => {
             </IonItem>
             <IonItem>
               <IonRadio value="dark" justify="space-between">
-                Gelap
+                {tr.theme.dark}
               </IonRadio>
             </IonItem>
             <IonItem lines="none">
               <IonRadio value="light" justify="space-between">
-                Terang
+                {tr.theme.light}
+              </IonRadio>
+            </IonItem>
+          </IonRadioGroup>
+        </IonList>
+
+        {/* Bahasa */}
+        <h2 className="sw-settings-section-title">{tr.language.title}</h2>
+        <IonList inset>
+          <IonRadioGroup
+            value={language}
+            onIonChange={(event) => {
+              const value = event.detail.value as Lang | undefined;
+              if (value === 'id' || value === 'en') {
+                void setLanguage(value).catch(() => {
+                  setErrorMessage(tr.languagePicker.saveError);
+                });
+              }
+            }}
+          >
+            <IonItem>
+              <IonRadio value="id" justify="space-between">
+                Bahasa Indonesia
+              </IonRadio>
+            </IonItem>
+            <IonItem lines="none">
+              <IonRadio value="en" justify="space-between">
+                English
               </IonRadio>
             </IonItem>
           </IonRadioGroup>
         </IonList>
 
         {/* Notifikasi */}
-        <h2 className="sw-settings-section-title">Notifikasi</h2>
+        <h2 className="sw-settings-section-title">{tr.settings.notifSection}</h2>
         <IonList inset>
           <IonItem lines="none">
             <IonIcon slot="start" icon={notificationsOutline} aria-hidden="true" />
@@ -175,21 +206,21 @@ const SettingsPage: React.FC = () => {
               }}
             >
               <IonLabel>
-                <h3>Pengingat habit</h3>
-                <p>Waktu pengingat dapat meleset sedikit tanpa alarm presisi</p>
+                <h3>{tr.settings.notifTitle}</h3>
+                <p>{tr.settings.notifDesc}</p>
               </IonLabel>
             </IonToggle>
           </IonItem>
         </IonList>
 
         {/* Ekspor & Impor Data */}
-        <h2 className="sw-settings-section-title">Data</h2>
+        <h2 className="sw-settings-section-title">{tr.settings.dataSection}</h2>
         <IonList inset>
           <IonItem button detail={false} onClick={() => void handleExport()}>
             <IonIcon slot="start" icon={cloudDownloadOutline} aria-hidden="true" />
             <IonLabel>
-              <h3>Ekspor data</h3>
-              <p>Simpan atau bagikan arsip cadangan (.streakwise)</p>
+              <h3>{tr.backup.exportData}</h3>
+              <p>{tr.settings.exportDesc}</p>
             </IonLabel>
           </IonItem>
           <IonItem
@@ -200,8 +231,8 @@ const SettingsPage: React.FC = () => {
           >
             <IonIcon slot="start" icon={cloudUploadOutline} aria-hidden="true" />
             <IonLabel>
-              <h3>Impor data</h3>
-              <p>Pulihkan dari file .streakwise atau JSON lama</p>
+              <h3>{tr.backup.importData}</h3>
+              <p>{tr.settings.importDesc}</p>
             </IonLabel>
           </IonItem>
         </IonList>
@@ -215,7 +246,7 @@ const SettingsPage: React.FC = () => {
         />
 
         {/* Tentang aplikasi */}
-        <h2 className="sw-settings-section-title">Aplikasi</h2>
+        <h2 className="sw-settings-section-title">{tr.settings.appSection}</h2>
         <IonList inset>
           <IonItem
             button
@@ -229,8 +260,8 @@ const SettingsPage: React.FC = () => {
               aria-hidden="true"
             />
             <IonLabel>
-              <h3>Tentang Streakwise</h3>
-              <p>Sedikit demi sedikit, lama-lama menjadi bukit · Lisensi MIT</p>
+              <h3>{tr.settings.aboutTitle}</h3>
+              <p>{tr.settings.aboutDesc}</p>
             </IonLabel>
           </IonItem>
         </IonList>
@@ -240,20 +271,26 @@ const SettingsPage: React.FC = () => {
         {/* Konfirmasi impor */}
         <IonAlert
           isOpen={pendingImport !== null}
-          header="Timpa data saat ini?"
+          header={tr.settings.importConfirmHeader}
           message={
             pendingImport
-              ? `Tanggal cadangan: ${formatReadableLocalDate(pendingImport.payload.exportedAt.slice(0, 10))}. Jumlah habit: ${pendingImport.summary.habitsCount}. Data saat ini akan diganti.`
+              ? tr.settings.importConfirmMessage(
+                  formatReadableLocalDate(
+                    pendingImport.payload.exportedAt.slice(0, 10),
+                    lang,
+                  ),
+                  pendingImport.summary.habitsCount,
+                )
               : ''
           }
           buttons={[
             {
-              text: 'Batal',
+              text: tr.common.cancel,
               role: 'cancel',
               handler: () => setPendingImport(null),
             },
             {
-              text: 'Impor & timpa',
+              text: tr.settings.importOverwrite,
               role: 'destructive',
               handler: () => {
                 void handleConfirmImport();
@@ -266,9 +303,9 @@ const SettingsPage: React.FC = () => {
         {/* Pesan error */}
         <IonAlert
           isOpen={errorMessage !== null}
-          header="Terjadi kesalahan"
+          header={tr.settings.errorHeader}
           message={errorMessage ?? ''}
-          buttons={['OK']}
+          buttons={[tr.settings.ok]}
           onDidDismiss={() => setErrorMessage(null)}
         />
 
@@ -276,8 +313,8 @@ const SettingsPage: React.FC = () => {
         <IonAlert
           isOpen={showAbout}
           header={`Streakwise v${__APP_VERSION__}`}
-          message="Aplikasi pelacak kebiasaan offline-first. Filosofi: sedikit demi sedikit, lama-lama menjadi bukit. Lisensi MIT."
-          buttons={['Tutup']}
+          message={tr.settings.aboutMessage}
+          buttons={[tr.settings.close]}
           onDidDismiss={() => setShowAbout(false)}
         />
 

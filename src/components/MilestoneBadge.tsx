@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { useT } from '../i18n';
 
-const HEX_PATH = 'M32 2 60 18v36L32 70 4 54V18Z';
+export const HEX_PATH = 'M32 2 60 18v36L32 70 4 54V18Z';
 
 interface BadgeArtConfig {
   bg: string;
@@ -219,6 +220,7 @@ const MilestoneBadge: React.FC<MilestoneBadgeProps> = ({
   showLabel = true,
   interactive = true,
 }) => {
+  const tr = useT();
   const [spinKey, setSpinKey] = useState(0);
   const config = MILESTONE_BADGE_MAP[badgeId] ?? MILESTONE_BADGE_MAP.rep_1;
 
@@ -239,7 +241,9 @@ const MilestoneBadge: React.FC<MilestoneBadgeProps> = ({
       <span
         className={`sw-badge sw-badge-${size}${!achieved ? ' is-locked' : ''}`}
         aria-label={
-          showLabel ? undefined : `${name}${achieved ? ', diraih' : ', terkunci'}`
+          showLabel
+            ? undefined
+            : `${name}, ${achieved ? tr.overview.achievedLabel : tr.overview.lockedLabel}`
         }
       >
         {svg}
@@ -253,7 +257,7 @@ const MilestoneBadge: React.FC<MilestoneBadgeProps> = ({
     <button
       type="button"
       className={`sw-badge sw-badge-btn sw-badge-${size}${!achieved ? ' is-locked' : ''}`}
-      aria-label={`${name}${subtitle ? `, ${subtitle}` : achieved ? ', diraih' : ', terkunci'}`}
+      aria-label={`${name}, ${subtitle ? subtitle : achieved ? tr.overview.achievedLabel : tr.overview.lockedLabel}`}
       onClick={() => setSpinKey((k) => k + 1)}
     >
       {svg}

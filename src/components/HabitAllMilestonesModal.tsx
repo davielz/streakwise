@@ -8,6 +8,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
+import { useT } from '../i18n';
 import type { HabitMilestonesResult } from '../services/milestones';
 import MilestoneBadge from './MilestoneBadge';
 
@@ -37,6 +38,7 @@ const HabitAllMilestonesModal: React.FC<HabitAllMilestonesModalProps> = ({
   colorCssVar,
   onClose,
 }) => {
+  const tr = useT();
   useEffect(() => {
     if (!isOpen) return;
     const handleBack = (ev: Event) => {
@@ -51,13 +53,13 @@ const HabitAllMilestonesModal: React.FC<HabitAllMilestonesModalProps> = ({
 
   const tracks = [
     {
-      title: 'Total repetisi',
-      unit: 'repetisi',
+      title: tr.stats.totalRepetitions,
+      formatTarget: tr.units.repetitions,
       track: milestones.repetitions,
     },
     {
-      title: 'Streak terpanjang',
-      unit: 'hari',
+      title: tr.overview.longestStreak,
+      formatTarget: tr.units.days,
       track: milestones.streak,
     },
   ];
@@ -66,10 +68,10 @@ const HabitAllMilestonesModal: React.FC<HabitAllMilestonesModalProps> = ({
     <IonModal isOpen={isOpen} onDidDismiss={onClose}>
       <IonHeader className="ion-no-border">
         <IonToolbar>
-          <IonTitle>Semua milestone</IonTitle>
+          <IonTitle>{tr.milestones.allTitle}</IonTitle>
           <IonButtons slot="end">
             <IonButton strong color="primary" onClick={onClose}>
-              Selesai
+              {tr.common.done}
             </IonButton>
           </IonButtons>
         </IonToolbar>
@@ -80,25 +82,28 @@ const HabitAllMilestonesModal: React.FC<HabitAllMilestonesModalProps> = ({
           <div className="sw-overview-heatmap-bar">
             <span className="sw-caption">{habitName}</span>
             <span className="sw-overview-reps-count">
-              {milestones.totalAchieved}/{milestones.totalBadges} diraih
+              {tr.overview.achievedCount(
+                milestones.totalAchieved,
+                milestones.totalBadges,
+              )}
             </span>
           </div>
 
-          {tracks.map(({ title, unit, track }) => (
+          {tracks.map(({ title, formatTarget, track }) => (
             <section key={track.category} className="sw-overview-section">
               <div className="sw-milestone-track-head">
                 <h2 className="sw-section-heading">{title}</h2>
                 <span className="sw-caption">
                   {track.nextTarget
                     ? `${track.currentValue}/${track.nextTarget.target} → ${track.nextTarget.name}`
-                    : 'Semua sudah diraih'}
+                    : tr.overview.allAchieved}
                 </span>
               </div>
 
               <div
                 className="sw-milestone-progress"
                 role="progressbar"
-                aria-label={`Progres ${title}`}
+                aria-label={tr.overview.progressAria(title)}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={track.progressPercent}
@@ -120,7 +125,9 @@ const HabitAllMilestonesModal: React.FC<HabitAllMilestonesModalProps> = ({
                     name={badge.name}
                     achieved={badge.achieved}
                     subtitle={
-                      badge.achieved ? 'Diraih' : `${badge.target} ${unit}`
+                      badge.achieved
+                        ? tr.overview.achievedLabel
+                        : formatTarget(badge.target)
                     }
                     size="md"
                   />

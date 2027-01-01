@@ -1,10 +1,21 @@
 import { create } from 'zustand';
 import { habitRepository } from '../db/habitRepository';
+import {
+  LANGUAGE_STORAGE_KEY,
+  applyLangToDocument,
+  getInitialLang,
+  parseLang,
+  syncActiveLang,
+  t,
+  writeStoredLang,
+  type Lang,
+} from '../i18n';
 import { syncHabitNotifications } from '../services/notifications';
 import { resolveSelectedDateAfterRollover } from '../services/schedule';
-import type {
-  BackupDatabaseTables,
-  BackupModuleName,
+import {
+  preserveLanguageSetting,
+  type BackupDatabaseTables,
+  type BackupModuleName,
 } from '../services/backup';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 import {
@@ -37,6 +48,8 @@ interface HabitStoreState {
   selectedDate: string;
   showCardHeatmap: boolean;
   notificationsEnabled: boolean;
+  language: Lang;
+  hasLanguageSetting: boolean;
   isLoaded: boolean;
   error: string | null;
   celebrationItems: CelebrationItem[];
@@ -47,6 +60,7 @@ interface HabitStoreState {
   setSelectedDate: (date: string) => void;
   setShowCardHeatmap: (show: boolean) => Promise<void>;
   setNotificationsEnabled: (enabled: boolean) => Promise<boolean>;
+  setLanguage: (lang: Lang) => Promise<void>;
   syncNotifications: (requestPermissionIfNeeded?: boolean) => Promise<boolean>;
   syncToday: () => void;
   createHabit: (input: HabitFormInput) => Promise<string>;
@@ -89,6 +103,8 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   selectedDate: initialToday,
   showCardHeatmap: true,
   notificationsEnabled: true,
+  language: getInitialLang(),
+  hasLanguageSetting: false,
   isLoaded: false,
   error: null,
   celebrationItems: [],
@@ -120,28 +136,36 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
 
   async loadHabits() {
     try {
-      const [habits, archivedHabits, heatmapSetting, notifSetting] =
+      const [habits, archivedHabits, heatmapSetting, notifSetting, langSetting] =
         await Promise.all([
           habitRepository.getActiveHabits(),
           habitRepository.getArchivedHabits(),
           habitRepository.getSetting(SHOW_CARD_HEATMAP_KEY),
           habitRepository.getSetting(NOTIFICATIONS_ENABLED_KEY),
+          habitRepository.getSetting(LANGUAGE_STORAGE_KEY),
         ]);
       const showCardHeatmap =
         heatmapSetting === null ? true : heatmapSetting === '1';
       const notificationsEnabled =
         notifSetting === null ? true : notifSetting === '1';
+      const storedLang = parseLang(langSetting);
+      const language = storedLang ?? get().language;
+      if (storedLang) {
+        writeStoredLang(storedLang);
+      }
       set({
         habits,
         archivedHabits,
         showCardHeatmap,
         notificationsEnabled,
+        language,
+        hasLanguageSetting: storedLang !== null,
         isLoaded: true,
         error: null,
       });
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Gagal memuat daftar habit.';
+        err instanceof Error ? err.message : t(get().language).errors.loadHabitsFailed;
       set({ error: message, isLoaded: true });
       throw err;
     }
@@ -192,11 +216,27 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     }
   },
 
+  async setLanguage(lang) {
+    const prev = get().language;
+    const prevHasSetting = get().hasLanguageSetting;
+    set({ language: lang, hasLanguageSetting: true });
+    writeStoredLang(lang);
+    try {
+      await habitRepository.setSetting(LANGUAGE_STORAGE_KEY, lang);
+      void get().syncNotifications(false);
+    } catch (err) {
+      set({ language: prev, hasLanguageSetting: prevHasSetting });
+      writeStoredLang(prev);
+      throw err;
+    }
+  },
+
   async syncNotifications(requestPermissionIfNeeded = false) {
     const result = await syncHabitNotifications(get().habits, {
       notificationsEnabled: get().notificationsEnabled,
       today: get().today,
       requestPermissionIfNeeded,
+      lang: get().language,
     });
     return result.permissionGranted;
   },
@@ -432,7 +472,13 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   },
 
   async replaceAllData(data, modules = ['habits', 'settings']) {
-    await habitRepository.replaceAllData(data, modules);
+    const nextData: BackupDatabaseTables = modules.includes('settings')
+      ? {
+          ...data,
+          settings: preserveLanguageSetting(data.settings, get().language),
+        }
+      : data;
+    await habitRepository.replaceAllData(nextData, modules);
     if (modules.includes('habits')) {
       await habitRepository.recordAllAchievedBadgesSilently(get().today);
     }
@@ -440,3 +486,12 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     void get().syncNotifications(false);
   },
 }));
+
+applyLangToDocument(useHabitStore.getState().language);
+syncActiveLang(useHabitStore.getState().language);
+useHabitStore.subscribe((state, prevState) => {
+  if (state.language !== prevState.language) {
+    applyLangToDocument(state.language);
+    syncActiveLang(state.language);
+  }
+});

@@ -18,8 +18,10 @@ import HabitsPage from '../pages/HabitsPage';
 import ProgressPage from '../pages/ProgressPage';
 import AppBlockPage from '../pages/AppBlockPage';
 import FocusPage from '../pages/FocusPage';
+import { useT } from '../i18n';
 
 const AppTabs: React.FC = () => {
+  const tr = useT();
   return (
     <IonTabs>
       <IonRouterOutlet>
@@ -35,19 +37,19 @@ const AppTabs: React.FC = () => {
       <IonTabBar slot="bottom">
         <IonTabButton tab="habits" href="/tabs/habits">
           <IonIcon icon={checkboxOutline} aria-hidden="true" />
-          <IonLabel>Kebiasaan</IonLabel>
+          <IonLabel>{tr.nav.habits}</IonLabel>
         </IonTabButton>
         <IonTabButton tab="progress" href="/tabs/progress">
           <IonIcon icon={statsChartOutline} aria-hidden="true" />
-          <IonLabel>Progres</IonLabel>
+          <IonLabel>{tr.nav.progress}</IonLabel>
         </IonTabButton>
         <IonTabButton tab="block" href="/tabs/block">
           <IonIcon icon={shieldCheckmarkOutline} aria-hidden="true" />
-          <IonLabel>Blokir</IonLabel>
+          <IonLabel>{tr.nav.block}</IonLabel>
         </IonTabButton>
         <IonTabButton tab="focus" href="/tabs/focus">
           <IonIcon icon={timerOutline} aria-hidden="true" />
-          <IonLabel>Fokus</IonLabel>
+          <IonLabel>{tr.nav.focus}</IonLabel>
         </IonTabButton>
       </IonTabBar>
     </IonTabs>

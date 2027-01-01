@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo } from 'react';
 import { IonButton } from '@ionic/react';
-import type { CelebrationItem } from '../services/celebrations';
+import { useLang, useT } from '../i18n';
+import {
+  formatBadgeRequirement,
+  type CelebrationItem,
+} from '../services/celebrations';
 import { triggerSuccessHaptic, useReducedMotion } from '../services/motion';
 import MilestoneBadge, { MILESTONE_BADGE_MAP } from './MilestoneBadge';
 
@@ -25,6 +29,8 @@ const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
   items,
   onClose,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const reducedMotion = useReducedMotion();
   const isOpen = items.length > 0;
 
@@ -74,10 +80,10 @@ const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
       className="sw-celebration-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Milestone diraih"
+      aria-label={tr.milestones.celebrationAria}
     >
       <div className="sw-celebration-card">
-        <p className="sw-celebration-eyebrow">Milestone diraih!</p>
+        <p className="sw-celebration-eyebrow">{tr.stats.milestoneUnlocked}</p>
 
         <div className="sw-celebration-stage">
           {!reducedMotion && (
@@ -111,7 +117,11 @@ const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
                     achieved
                     size={isSingle ? 'lg' : 'md'}
                     showLabel={!isSingle}
-                    subtitle={isSingle ? undefined : item.requirementLabel}
+                    subtitle={
+                      isSingle
+                        ? undefined
+                        : formatBadgeRequirement(item.category, item.target, lang)
+                    }
                     interactive={false}
                   />
                 </div>
@@ -124,11 +134,15 @@ const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
           <div className="sw-celebration-meta">
             <h2 className="sw-celebration-title">{firstItem.badgeName}</h2>
             <p className="sw-celebration-habit">{firstItem.habitName}</p>
-            <p className="sw-celebration-req">{firstItem.requirementLabel}</p>
+            <p className="sw-celebration-req">
+              {formatBadgeRequirement(firstItem.category, firstItem.target, lang)}
+            </p>
           </div>
         ) : (
           <div className="sw-celebration-meta">
-            <h2 className="sw-celebration-title">{items.length} badge baru!</h2>
+            <h2 className="sw-celebration-title">
+              {tr.milestones.newBadgesTitle(items.length)}
+            </h2>
             <p className="sw-celebration-habit">{firstItem.habitName}</p>
           </div>
         )}
@@ -139,7 +153,7 @@ const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
           className="sw-celebration-btn"
           onClick={onClose}
         >
-          Lanjut
+          {tr.common.continue}
         </IonButton>
       </div>
     </div>

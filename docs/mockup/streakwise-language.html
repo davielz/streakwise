@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Streakwise v1.4.0: mockup pilih bahasa</title>
+    <style>
+        :root {
+            --bg: #fff;
+            --card: #F6F3F1;
+            --ink: #17100E;
+            --mute: #6f625c;
+            --pri: #F97316;
+            --on: #17100E;
+            --sun: #C2410C;
+            color-scheme: light
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root {
+                --bg: #17100E;
+                --card: #241A16;
+                --ink: #F8F1EC;
+                --mute: #b3a49c;
+                --sun: #FDE047;
+                color-scheme: dark
+            }
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 16px/1.4 Roboto, system-ui, sans-serif
+        }
+
+        main {
+            max-width: 400px;
+            margin: 0 auto;
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 24px 16px;
+            text-align: center
+        }
+
+        svg {
+            width: 100%;
+            height: 190px;
+            flex: none
+        }
+
+        .rise {
+            animation: rise .8s cubic-bezier(.2, .8, .2, 1) both
+        }
+
+        .rise2 {
+            animation: rise .8s .15s cubic-bezier(.2, .8, .2, 1) both
+        }
+
+        .sunny {
+            animation: sun .9s .6s cubic-bezier(.2, .9, .3, 1.3) both
+        }
+
+        @keyframes rise {
+            from {
+                transform: translateY(150px)
+            }
+        }
+
+        @keyframes sun {
+            from {
+                transform: translateY(90px);
+                opacity: 0
+            }
+        }
+
+        #hello {
+            font-size: 34px;
+            font-weight: 800;
+            margin: 4px 0;
+            transition: opacity .25s, transform .25s
+        }
+
+        #hello.out {
+            opacity: 0;
+            transform: translateY(-10px)
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+            border: 0;
+            cursor: pointer
+        }
+
+        .opt {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            height: 64px;
+            padding: 0 16px;
+            margin-bottom: 12px;
+            background: var(--card);
+            border: 2px solid transparent;
+            border-radius: 16px;
+            text-align: left
+        }
+
+        .opt[aria-checked=true] {
+            border-color: var(--pri)
+        }
+
+        .opt i {
+            font-style: normal;
+            color: var(--pri);
+            font-weight: 800;
+            visibility: hidden
+        }
+
+        .opt[aria-checked=true] i {
+            visibility: visible
+        }
+
+        .cta {
+            width: 100%;
+            min-height: 52px;
+            background: var(--pri);
+            color: var(--on);
+            border-radius: 12px;
+            font-weight: 700
+        }
+
+        @media (prefers-reduced-motion:reduce) {
+            * {
+                animation: none !important;
+                transition: none !important
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <svg viewBox="0 0 360 190" aria-hidden="true">
+            <circle class="sunny" cx="270" cy="52" r="24" style="fill:var(--sun)" />
+            <path class="rise" d="M0 190 90 80l45 45 65-85 160 150Z" fill="#F97316" />
+            <path class="rise" d="M200 40 178 69l14-5 9 11 10-13 16 8Z" fill="#F8F1EC" />
+            <path class="rise2" d="M0 190 60 135l50 30 50-40 80 65Z" fill="#9A3F22" />
+        </svg>
+        <div id="hello" aria-hidden="true">Halo</div>
+        <p id="ask" style="color:var(--mute);margin:0 0 20px">Pilih bahasamu</p>
+        <div role="radiogroup" aria-label="Bahasa / Language">
+            <button class="opt" role="radio" aria-checked="true" data-l="id"><span>Bahasa
+                    Indonesia</span><i>✓</i></button>
+            <button class="opt" role="radio" aria-checked="false" data-l="en"><span>English</span><i>✓</i></button>
+        </div>
+        <button class="cta" id="go">Lanjut</button>
+    </main>
+    <script>
+        const T = { id: ['Halo', 'Pilih bahasamu', 'Lanjut'], en: ['Hello', 'Choose your language', 'Continue'] };
+        const $ = q => document.querySelector(q), opts = [...document.querySelectorAll('.opt')];
+        let touched = false, n = 0;
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+            if (touched) return; const h = $('#hello'); h.classList.add('out');
+            setTimeout(() => { if (!touched) h.textContent = T[['id', 'en'][++n % 2]][0]; h.classList.remove('out') }, 250);
+        }, 2000);
+        opts.forEach(b => b.onclick = () => {
+            touched = true; opts.forEach(x => x.setAttribute('aria-checked', x === b));
+            const t = T[b.dataset.l]; document.documentElement.lang = b.dataset.l;
+            $('#hello').textContent = t[0]; $('#ask').textContent = t[1]; $('#go').textContent = t[2];
+        });
+    </script>
+</body>
+
+</html>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { IonButton } from '@ionic/react';
 import streakwiseLogo from '../../assets/logo/streakwise.svg';
+import { useT } from '../i18n';
 
 interface LoadingScreenProps {
   error?: string | null;
@@ -8,6 +9,8 @@ interface LoadingScreenProps {
 }
 
 const LoadingScreen: React.FC<LoadingScreenProps> = ({ error, onRetry }) => {
+  const tr = useT();
+
   return (
     <div
       className="sw-loading-screen"
@@ -27,7 +30,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ error, onRetry }) => {
           <p className="sw-loading-error-text">{error}</p>
           {onRetry && (
             <IonButton color="primary" onClick={onRetry}>
-              Coba lagi
+              {tr.common.retry}
             </IonButton>
           )}
         </div>

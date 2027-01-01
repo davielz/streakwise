@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { useLang, useT } from '../i18n';
 import { buildCombinedHeatmap } from '../services/progress';
 import type { HabitWithMeta } from '../types/habit';
 
@@ -7,13 +8,6 @@ interface CombinedHeatmapProps {
   today: string;
   scrollTrigger?: number;
 }
-
-const DAY_ROW_LABELS: Record<number, string> = {
-  0: 'Sen',
-  2: 'Rab',
-  4: 'Jum',
-  6: 'Min',
-};
 
 const LEVEL_FILL: Record<-1 | 0 | 1 | 2 | 3 | 4, string> = {
   [-1]: 'var(--sw-heatmap-empty)',
@@ -29,8 +23,19 @@ const CombinedHeatmap: React.FC<CombinedHeatmapProps> = ({
   today,
   scrollTrigger = 0,
 }) => {
+  const lang = useLang();
+  const tr = useT();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const grid = useMemo(() => buildCombinedHeatmap(habits, today), [habits, today]);
+  const grid = useMemo(
+    () => buildCombinedHeatmap(habits, today, lang),
+    [habits, today, lang],
+  );
+  const dayRowLabels: Record<number, string> = {
+    0: tr.date.daysShort[0],
+    2: tr.date.daysShort[2],
+    4: tr.date.daysShort[4],
+    6: tr.date.daysShort[6],
+  };
 
   const cellSize = 11;
   const gap = 3;
@@ -60,7 +65,7 @@ const CombinedHeatmap: React.FC<CombinedHeatmapProps> = ({
         viewBox={`0 0 ${labelWidth} ${totalHeight}`}
         aria-hidden="true"
       >
-        {Object.entries(DAY_ROW_LABELS).map(([rowStr, label]) => (
+        {Object.entries(dayRowLabels).map(([rowStr, label]) => (
           <text
             key={label}
             x={0}
@@ -77,7 +82,7 @@ const CombinedHeatmap: React.FC<CombinedHeatmapProps> = ({
         className="sw-heatmap-detail-scroll sw-combined-scroll"
         tabIndex={0}
         role="region"
-        aria-label="Heatmap gabungan 12 bulan"
+        aria-label={tr.heatmap.combinedAria}
       >
         <svg
           key={scrollTrigger}
@@ -86,7 +91,7 @@ const CombinedHeatmap: React.FC<CombinedHeatmapProps> = ({
           height={totalHeight}
           viewBox={`0 0 ${gridWidth} ${totalHeight}`}
           role="img"
-          aria-label="Heatmap gabungan konsistensi habit 12 bulan terakhir"
+          aria-label={tr.heatmap.combinedImgAria}
         >
           {grid.monthLabels.map((m) => (
             <text
@@ -116,7 +121,7 @@ const CombinedHeatmap: React.FC<CombinedHeatmapProps> = ({
                 style={inWave ? { animationDelay: `${delayMs}ms` } : undefined}
               >
                 <title>
-                  {cell.date}: {cell.completed}/{cell.scheduled} selesai
+                  {tr.heatmap.combinedTitle(cell.date, cell.completed, cell.scheduled)}
                 </title>
               </rect>
             );

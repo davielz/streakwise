@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useT } from '../i18n';
 import { useAnimatedNumber, useReducedMotion } from '../services/motion';
 import { formatSuccessRate, type HabitStats } from '../services/stats';
 import { MountainStatIcon, ProgressRingIcon } from './StatIcons';
@@ -18,6 +19,7 @@ const HabitOverviewStats: React.FC<HabitOverviewStatsProps> = ({
   isScheduledToday,
   playKey,
 }) => {
+  const tr = useT();
   const reducedMotion = useReducedMotion();
   const [ringReady, setRingReady] = useState(reducedMotion);
 
@@ -53,11 +55,11 @@ const HabitOverviewStats: React.FC<HabitOverviewStatsProps> = ({
   let zeroStreakHint: string | null = null;
   if (!isStreakLit) {
     if (isSnoozed) {
-      zeroStreakHint = 'Sedang ditunda';
+      zeroStreakHint = tr.common.snoozed;
     } else if (!isScheduledToday) {
-      zeroStreakHint = 'Mulai streak baru di jadwal berikutnya';
+      zeroStreakHint = tr.overview.zeroStreakNext;
     } else {
-      zeroStreakHint = 'Mulai streak baru hari ini';
+      zeroStreakHint = tr.overview.zeroStreakToday;
     }
   }
 
@@ -67,7 +69,7 @@ const HabitOverviewStats: React.FC<HabitOverviewStatsProps> = ({
       <div className="sw-stat-box sw-stat-box-rich">
         <MountainStatIcon />
         <span className="sw-stat-value sw-stat-value-lg">{animatedReps}</span>
-        <span className="sw-stat-label">Total repetisi</span>
+        <span className="sw-stat-label">{tr.stats.totalRepetitions}</span>
       </div>
 
       {/* Tingkat keberhasilan */}
@@ -76,7 +78,7 @@ const HabitOverviewStats: React.FC<HabitOverviewStatsProps> = ({
         <span className="sw-stat-value sw-stat-value-lg">
           {hasRate ? formatSuccessRate(animatedRate) : '–'}
         </span>
-        <span className="sw-stat-label">Tingkat keberhasilan</span>
+        <span className="sw-stat-label">{tr.stats.successRate}</span>
       </div>
 
       {/* Streak saat ini */}
@@ -91,7 +93,7 @@ const HabitOverviewStats: React.FC<HabitOverviewStatsProps> = ({
           {animatedCurrentStreak}
         </span>
         <span className="sw-stat-label">
-          {zeroStreakHint ?? 'Streak saat ini'}
+          {zeroStreakHint ?? tr.stats.currentStreak}
         </span>
       </div>
 
@@ -112,7 +114,7 @@ const HabitOverviewStats: React.FC<HabitOverviewStatsProps> = ({
         <span className="sw-stat-value sw-stat-value-lg sw-stat-highlight">
           {animatedBestStreak}
         </span>
-        <span className="sw-stat-label">Streak tertinggi</span>
+        <span className="sw-stat-label">{tr.stats.bestStreak}</span>
       </div>
     </div>
   );

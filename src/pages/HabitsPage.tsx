@@ -8,6 +8,7 @@ import HabitFormModal from '../components/HabitFormModal';
 import HabitOverviewModal from '../components/HabitOverviewModal';
 import TotalInputSheet from '../components/TotalInputSheet';
 import WeeklyCalendar from '../components/WeeklyCalendar';
+import { useLang, useT } from '../i18n';
 import { getAvailableUnitOptions } from '../services/habitForm';
 import {
   classifyCheckFeedback,
@@ -25,6 +26,8 @@ import { useHabitStore } from '../store/useHabitStore';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 
 const HabitsPage: React.FC = () => {
+  const lang = useLang();
+  const tr = useT();
   const habits = useHabitStore((s) => s.habits);
   const archivedHabits = useHabitStore((s) => s.archivedHabits);
   const today = useHabitStore((s) => s.today);
@@ -75,8 +78,8 @@ const HabitsPage: React.FC = () => {
   );
 
   const dailySummary = useMemo(
-    () => calculateDailySummary(habits, selectedDate, today),
-    [habits, selectedDate, today],
+    () => calculateDailySummary(habits, selectedDate, today, lang),
+    [habits, selectedDate, today, lang],
   );
 
   const visibleItems = useMemo(() => {
@@ -95,13 +98,13 @@ const HabitsPage: React.FC = () => {
         );
         const isDimmed = !isScheduled || isSnoozed;
         const statusLabel = isSnoozed
-          ? 'Ditunda'
+          ? tr.habitsPage.statusSnoozed
           : !isScheduled
-            ? 'Tidak dijadwalkan'
+            ? tr.habitsPage.statusNotScheduled
             : undefined;
         return { habit, isChecked, isDimmed, statusLabel };
       });
-  }, [habits, selectedDate]);
+  }, [habits, selectedDate, tr]);
 
   const openCreateForm = () => {
     setEditingHabit(null);
@@ -129,7 +132,7 @@ const HabitsPage: React.FC = () => {
     void toggleCheckIn(habit.id, selectedDate, {
       checkCelebrations: true,
     }).catch(() => {
-      setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+      setToastError(tr.habitsPage.saveFailedRevert);
     });
   };
 
@@ -137,13 +140,13 @@ const HabitsPage: React.FC = () => {
     void adjustCheckInValue(habit.id, selectedDate, 1, {
       checkCelebrations: true,
     }).catch(() => {
-      setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+      setToastError(tr.habitsPage.saveFailedRevert);
     });
   };
 
   const handleDecrement = (habit: HabitWithMeta) => {
     void adjustCheckInValue(habit.id, selectedDate, -1).catch(() => {
-      setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+      setToastError(tr.habitsPage.saveFailedRevert);
     });
   };
 
@@ -177,7 +180,7 @@ const HabitsPage: React.FC = () => {
       void setCheckInValue(habitId, targetDate, value, {
         checkCelebrations: true,
       }).catch(() => {
-        setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+        setToastError(tr.habitsPage.saveFailedRevert);
       });
     }, 180);
   };
@@ -200,9 +203,9 @@ const HabitsPage: React.FC = () => {
               className="sw-empty-icon"
               aria-hidden="true"
             />
-            <h1 className="sw-empty-title">Belum ada habit</h1>
+            <h1 className="sw-empty-title">{tr.habitsPage.emptyTitle}</h1>
             <IonButton color="primary" onClick={openCreateForm}>
-              Buat habit
+              {tr.habitsPage.createButton}
             </IonButton>
           </div>
         ) : (
@@ -215,7 +218,7 @@ const HabitsPage: React.FC = () => {
                   void setShowCardHeatmap(Boolean(e.detail.checked));
                 }}
               >
-                <span className="sw-caption">Heatmap</span>
+                <span className="sw-caption">{tr.common.heatmap}</span>
               </IonToggle>
             </div>
 
@@ -227,7 +230,7 @@ const HabitsPage: React.FC = () => {
             {visibleItems.length === 0 ? (
               <div className="sw-empty-state">
                 <p className="sw-empty-subtitle">
-                  Belum ada habit aktif pada tanggal ini
+                  {tr.habitsPage.emptyDateSubtitle}
                 </p>
               </div>
             ) : (
@@ -263,12 +266,12 @@ const HabitsPage: React.FC = () => {
           onEdit={openEditForm}
           onToggleDate={(habitId, date) => {
             void toggleCheckIn(habitId, date).catch(() => {
-              setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+              setToastError(tr.habitsPage.saveFailedRevert);
             });
           }}
           onSetDateValue={(habitId, date, value) => {
             void setCheckInValue(habitId, date, value).catch(() => {
-              setToastError('Gagal menyimpan perubahan. Tampilan dikembalikan.');
+              setToastError(tr.habitsPage.saveFailedRevert);
             });
           }}
           onEditDatesDone={(habitId) => {

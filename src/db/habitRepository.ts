@@ -1,4 +1,5 @@
 import type { capSQLiteSet } from '@capacitor-community/sqlite';
+import { readStoredLang, t } from '../i18n';
 import {
   normalizeDaysOfWeek,
   normalizeHabitTimes,
@@ -787,7 +788,7 @@ export const habitRepository = {
       | { start_date: string }
       | undefined;
     if (!existingRow) {
-      throw new Error('Habit tidak ditemukan.');
+      throw new Error(t(readStoredLang() ?? 'id').errors.habitNotFound);
     }
 
     const [freqMap, goalMap, todayCheckRes] = await Promise.all([
