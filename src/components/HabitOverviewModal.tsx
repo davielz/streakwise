@@ -9,7 +9,6 @@ import {
   IonList,
   IonModal,
   IonPopover,
-  IonToast,
   IonToolbar,
 } from '@ionic/react';
 import {
@@ -44,6 +43,7 @@ import HabitHeatmap from './HabitHeatmap';
 import HabitOverviewStats from './HabitOverviewStats';
 import MilestoneBadge from './MilestoneBadge';
 import SnoozeModal from './SnoozeModal';
+import ShareModal from './share/ShareModal';
 
 interface IonBackButtonEvent extends Event {
   detail: {
@@ -91,8 +91,8 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
   const [isEditDatesOpen, setIsEditDatesOpen] = useState(false);
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
   const [isAllMilestonesOpen, setIsAllMilestonesOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [heatmapScrollTrigger, setHeatmapScrollTrigger] = useState(0);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const menuBtnRef = useRef<HTMLIonButtonElement | null>(null);
   const repsRowRef = useRef<HTMLDivElement | null>(null);
   const streakRowRef = useRef<HTMLDivElement | null>(null);
@@ -105,6 +105,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
       setIsEditDatesOpen(false);
       setIsSnoozeOpen(false);
       setIsAllMilestonesOpen(false);
+      setIsShareOpen(false);
     }
   }, [isOpen]);
 
@@ -139,6 +140,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
         !isEditDatesOpen &&
         !isSnoozeOpen &&
         !isAllMilestonesOpen &&
+        !isShareOpen &&
         !isSuppressedByChildModal
       ) {
         event.detail.register(OVERVIEW_BACK_PRIORITY, () => {
@@ -155,6 +157,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
     isEditDatesOpen,
     isSnoozeOpen,
     isAllMilestonesOpen,
+    isShareOpen,
     isSuppressedByChildModal,
     onClose,
   ]);
@@ -201,7 +204,7 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
             <IonButton
               className="sw-icon-btn"
               aria-label={tr.overview.shareHabitAria}
-              onClick={() => setToastMessage(tr.overview.shareComingSoon)}
+              onClick={() => setIsShareOpen(true)}
             >
               <IonIcon slot="icon-only" icon={shareSocialOutline} aria-hidden="true" />
             </IonButton>
@@ -553,11 +556,12 @@ const HabitOverviewModal: React.FC<HabitOverviewModalProps> = ({
         onClose={() => setIsAllMilestonesOpen(false)}
       />
 
-      <IonToast
-        isOpen={toastMessage !== null}
-        message={toastMessage ?? ''}
-        duration={2000}
-        onDidDismiss={() => setToastMessage(null)}
+      <ShareModal
+        isOpen={isShareOpen}
+        habit={habit}
+        today={today}
+        milestones={milestones}
+        onClose={() => setIsShareOpen(false)}
       />
     </IonModal>
   );
