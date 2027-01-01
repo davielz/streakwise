@@ -430,4 +430,27 @@ export const id = {
     aboutMessage:
       'Aplikasi pelacak kebiasaan offline-first. Filosofi: sedikit demi sedikit, lama-lama menjadi bukit. Lisensi MIT.',
   },
+  share: {
+    previewAria: 'Pratinjau gambar',
+    denseHint: 'Isi padat. Rasio Story lebih mudah dibaca.',
+    backgrounds: {
+      fajar: 'Fajar',
+      malam: 'Malam',
+      kontur: 'Kontur',
+      sutra: 'Sutra',
+      prisma: 'Prisma',
+      bara: 'Bara',
+      kabut: 'Kabut',
+      warna: 'Warna habit',
+    },
+    stats: {
+      total: 'Total repetisi',
+      cur: 'Streak saat ini',
+      best: 'Streak tertinggi',
+      rate: 'Keberhasilan',
+      month: 'Bulan ini',
+      age: 'Hari berjalan',
+    },
+    unitDays: 'hari',
+  },
 };

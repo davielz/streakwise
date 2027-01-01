@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useT } from '../i18n';
 
-const HEX_PATH = 'M32 2 60 18v36L32 70 4 54V18Z';
+export const HEX_PATH = 'M32 2 60 18v36L32 70 4 54V18Z';
 
 interface BadgeArtConfig {
   bg: string;

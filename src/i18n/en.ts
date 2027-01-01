@@ -433,4 +433,27 @@ export const en: typeof id = {
     aboutMessage:
       'An offline-first habit tracker. Philosophy: little by little, it becomes a mountain. MIT License.',
   },
+  share: {
+    previewAria: 'Image preview',
+    denseHint: 'This is a lot for this ratio. Story reads better.',
+    backgrounds: {
+      fajar: 'Dawn',
+      malam: 'Night',
+      kontur: 'Contour',
+      sutra: 'Silk',
+      prisma: 'Prism',
+      bara: 'Ember',
+      kabut: 'Mist',
+      warna: 'Habit color',
+    },
+    stats: {
+      total: 'Total repetitions',
+      cur: 'Current streak',
+      best: 'Best streak',
+      rate: 'Success rate',
+      month: 'This month',
+      age: 'Days active',
+    },
+    unitDays: 'days',
+  },
 };
