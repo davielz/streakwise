@@ -5,9 +5,9 @@ import {
   Weekday,
   type LocalNotificationSchema,
 } from '@capacitor/local-notifications';
-import { formatTimeDisplayId } from '../constants/habitOptions';
+import { t, type Lang } from '../i18n';
 import type { HabitWithMeta, WeekdayNumber } from '../types/habit';
-import { parseLocalDate } from '../utils/date';
+import { formatTimeDisplay, parseLocalDate } from '../utils/date';
 import { getActiveSnooze } from './pauses';
 
 export const REMINDER_CHANNEL_ID = 'streakwise-reminders';
@@ -89,15 +89,17 @@ export function computeReminderScheduleTime(
 export function formatNotificationBody(
   habitTime: string,
   offsetMin: number,
+  lang: Lang = 'id',
 ): string {
-  const displayTime = formatTimeDisplayId(habitTime);
+  const displayTime = formatTimeDisplay(habitTime, lang);
+  const dict = t(lang).notifications;
   if (offsetMin <= 0) {
-    return `Saatnya pukul ${displayTime}`;
+    return dict.atTime(displayTime);
   }
   if (offsetMin === 60) {
-    return `1 jam lagi, pukul ${displayTime}`;
+    return dict.oneHourBefore(displayTime);
   }
-  return `${offsetMin} menit lagi, pukul ${displayTime}`;
+  return dict.minutesBefore(offsetMin, displayTime);
 }
 
 export interface PlannedNotification {
@@ -127,6 +129,7 @@ export function buildHabitNotificationPlans(
     notificationsEnabled: boolean;
     today: string;
     now?: Date;
+    lang?: Lang;
   },
 ): PlannedNotification[] {
   if (!options.notificationsEnabled) {
@@ -134,6 +137,7 @@ export function buildHabitNotificationPlans(
   }
 
   const now = options.now ?? new Date();
+  const lang = options.lang ?? 'id';
   const plans: PlannedNotification[] = [];
   const seenIds = new Set<number>();
 
@@ -159,7 +163,7 @@ export function buildHabitNotificationPlans(
     for (const sourceTime of times) {
       const shifted = computeReminderScheduleTime(sourceTime, offsetMin);
       if (!shifted) continue;
-      const body = formatNotificationBody(sourceTime, offsetMin);
+      const body = formatNotificationBody(sourceTime, offsetMin, lang);
 
       if (activeSnooze && activeSnooze.endDate) {
         const resumeDate = addDays(
@@ -273,6 +277,7 @@ export async function syncHabitNotifications(
     notificationsEnabled: boolean;
     today: string;
     requestPermissionIfNeeded?: boolean;
+    lang?: Lang;
   },
 ): Promise<{ permissionGranted: boolean; scheduledCount: number }> {
   if (!Capacitor.isNativePlatform()) {
@@ -282,6 +287,7 @@ export async function syncHabitNotifications(
   const plans = buildHabitNotificationPlans(habits, {
     notificationsEnabled: options.notificationsEnabled,
     today: options.today,
+    lang: options.lang ?? 'id',
   });
 
   if (!options.notificationsEnabled || plans.length === 0) {

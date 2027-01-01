@@ -33,11 +33,13 @@ import BackButtonHandler from './components/BackButtonHandler';
 import BadgeCelebrationModal from './components/BadgeCelebrationModal';
 import LoadingScreen from './components/LoadingScreen';
 import ArchivePage from './pages/ArchivePage';
+import LanguagePickerPage from './pages/LanguagePickerPage';
 import SettingsPage from './pages/SettingsPage';
 import MilestonesPage from './pages/MilestonesPage';
 import { habitRepository } from './db/habitRepository';
 import { initDatabase } from './db/sqlite';
 import { useDayRollover } from './hooks/useDayRollover';
+import { t } from './i18n';
 import { useHabitStore } from './store/useHabitStore';
 import { getTodayLocalDate } from './utils/date';
 
@@ -51,6 +53,7 @@ const AppShell: React.FC = () => {
   const syncNotifications = useHabitStore((s) => s.syncNotifications);
   const celebrationItems = useHabitStore((s) => s.celebrationItems);
   const dismissCelebration = useHabitStore((s) => s.dismissCelebration);
+  const hasLanguageSetting = useHabitStore((s) => s.hasLanguageSetting);
   const [isReady, setIsReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
@@ -80,9 +83,9 @@ const AppShell: React.FC = () => {
 
       setIsReady(true);
     } catch (err) {
-      const detail =
-        err instanceof Error ? err.message : 'Terjadi kesalahan saat membuka database.';
-      setDbError(`Database gagal dibuka. ${detail}`);
+      const langDict = t(useHabitStore.getState().language).errors;
+      const detail = err instanceof Error ? err.message : langDict.dbOpenDetail;
+      setDbError(langDict.dbOpenFailed(detail));
     }
   }, []);
 
@@ -124,7 +127,8 @@ const AppShell: React.FC = () => {
           }}
         />
       )}
-      {isReady && (
+      {isReady && !hasLanguageSetting && <LanguagePickerPage />}
+      {isReady && hasLanguageSetting && (
         <IonReactRouter>
           <BackButtonHandler />
           <IonRouterOutlet>

@@ -8,6 +8,7 @@ import {
   buildBackupJson,
   getBackupFileName,
   isShareCanceledError,
+  preserveLanguageSetting,
   validateBackupArchive,
   validateBackupBytes,
   validateBackupPayload,
@@ -315,5 +316,37 @@ describe('backup service (.streakwise ZIP & legacy JSON)', () => {
     expect(isShareCanceledError(new Error('Share canceled'))).toBe(true);
     expect(isShareCanceledError(new Error('AbortError'))).toBe(true);
     expect(isShareCanceledError(new Error('Disk full'))).toBe(false);
+  });
+
+  it('preserves current language on import when backup omits or has invalid language', () => {
+    const baseSettings = [{ key: 'show_card_heatmap', value: '1' }];
+
+    // Tanpa 'language': bahasa saat ini dipertahankan dan ditambahkan
+    const preserved = preserveLanguageSetting(baseSettings, 'en');
+    expect(preserved).toEqual([
+      { key: 'show_card_heatmap', value: '1' },
+      { key: 'language', value: 'en' },
+    ]);
+    expect(baseSettings).toHaveLength(1);
+
+    // Ada 'language' valid: mengikuti cadangan
+    const fromBackup = preserveLanguageSetting(
+      [...baseSettings, { key: 'language', value: 'id' }],
+      'en',
+    );
+    expect(fromBackup).toEqual([
+      { key: 'show_card_heatmap', value: '1' },
+      { key: 'language', value: 'id' },
+    ]);
+
+    // Nilai 'language' tidak valid: fallback ke bahasa saat ini
+    const invalidLang = preserveLanguageSetting(
+      [...baseSettings, { key: 'language', value: 'xx' }],
+      'en',
+    );
+    expect(invalidLang).toEqual([
+      { key: 'show_card_heatmap', value: '1' },
+      { key: 'language', value: 'en' },
+    ]);
   });
 });

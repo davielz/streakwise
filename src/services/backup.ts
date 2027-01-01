@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { HABIT_COLORS } from '../constants/habitOptions';
 import { CURRENT_SCHEMA_VERSION } from '../db/schema';
+import { LANGUAGE_STORAGE_KEY, parseLang, type Lang } from '../i18n';
 import type {
   CheckMode,
   FrequencyType,
@@ -842,6 +843,18 @@ function uint8ToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...chunk);
   }
   return btoa(binary);
+}
+
+export function preserveLanguageSetting(
+  settings: readonly SettingBackupRow[],
+  fallbackLang: Lang,
+): SettingBackupRow[] {
+  const existing = settings.find((s) => s.key === LANGUAGE_STORAGE_KEY);
+  if (existing && parseLang(existing.value) !== null) {
+    return [...settings];
+  }
+  const filtered = settings.filter((s) => s.key !== LANGUAGE_STORAGE_KEY);
+  return [...filtered, { key: LANGUAGE_STORAGE_KEY, value: fallbackLang }];
 }
 
 export function isShareCanceledError(err: unknown): boolean {

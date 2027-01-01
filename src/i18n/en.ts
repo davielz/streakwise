@@ -15,6 +15,7 @@ export const en: typeof id = {
     cancel: 'Cancel',
     done: 'Done',
     continue: 'Continue',
+    retry: 'Try again',
     archive: 'Archive',
     archiveAction: 'Archive',
     restore: 'Restore',
@@ -112,7 +113,18 @@ export const en: typeof id = {
     minutesBefore: (min: number, time: string) =>
       `In ${min} ${min === 1 ? 'minute' : 'minutes'}, at ${time}`,
   },
+  language: {
+    title: 'Language',
+  },
+  languagePicker: {
+    greeting: 'Hello',
+    subtitle: 'Choose your language',
+    ariaGroup: 'Bahasa / Language',
+    saveError: 'Failed to save language. Please try again.',
+  },
   errors: {
     loadHabitsFailed: 'Failed to load habits.',
+    dbOpenDetail: 'An error occurred while opening the database.',
+    dbOpenFailed: (detail: string) => `Failed to open database. ${detail}`,
   },
 };

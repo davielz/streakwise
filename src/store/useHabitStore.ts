@@ -12,9 +12,10 @@ import {
 } from '../i18n';
 import { syncHabitNotifications } from '../services/notifications';
 import { resolveSelectedDateAfterRollover } from '../services/schedule';
-import type {
-  BackupDatabaseTables,
-  BackupModuleName,
+import {
+  preserveLanguageSetting,
+  type BackupDatabaseTables,
+  type BackupModuleName,
 } from '../services/backup';
 import type { HabitFormInput, HabitWithMeta } from '../types/habit';
 import {
@@ -48,6 +49,7 @@ interface HabitStoreState {
   showCardHeatmap: boolean;
   notificationsEnabled: boolean;
   language: Lang;
+  hasLanguageSetting: boolean;
   isLoaded: boolean;
   error: string | null;
   celebrationItems: CelebrationItem[];
@@ -102,6 +104,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   showCardHeatmap: true,
   notificationsEnabled: true,
   language: getInitialLang(),
+  hasLanguageSetting: false,
   isLoaded: false,
   error: null,
   celebrationItems: [],
@@ -156,6 +159,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
         showCardHeatmap,
         notificationsEnabled,
         language,
+        hasLanguageSetting: storedLang !== null,
         isLoaded: true,
         error: null,
       });
@@ -214,12 +218,14 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
 
   async setLanguage(lang) {
     const prev = get().language;
-    set({ language: lang });
+    const prevHasSetting = get().hasLanguageSetting;
+    set({ language: lang, hasLanguageSetting: true });
     writeStoredLang(lang);
     try {
       await habitRepository.setSetting(LANGUAGE_STORAGE_KEY, lang);
+      void get().syncNotifications(false);
     } catch (err) {
-      set({ language: prev });
+      set({ language: prev, hasLanguageSetting: prevHasSetting });
       writeStoredLang(prev);
       throw err;
     }
@@ -230,6 +236,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       notificationsEnabled: get().notificationsEnabled,
       today: get().today,
       requestPermissionIfNeeded,
+      lang: get().language,
     });
     return result.permissionGranted;
   },
@@ -465,7 +472,13 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   },
 
   async replaceAllData(data, modules = ['habits', 'settings']) {
-    await habitRepository.replaceAllData(data, modules);
+    const nextData: BackupDatabaseTables = modules.includes('settings')
+      ? {
+          ...data,
+          settings: preserveLanguageSetting(data.settings, get().language),
+        }
+      : data;
+    await habitRepository.replaceAllData(nextData, modules);
     if (modules.includes('habits')) {
       await habitRepository.recordAllAchievedBadgesSilently(get().today);
     }

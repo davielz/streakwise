@@ -25,6 +25,7 @@ import {
 } from 'ionicons/icons';
 import { useTheme } from '../components/ThemeContext';
 import { habitRepository } from '../db/habitRepository';
+import { useT, type Lang } from '../i18n';
 import {
   BACKUP_SUCCESS_RESTORED,
   buildBackupArchive,
@@ -38,7 +39,10 @@ import type { ThemePreference } from '../services/theme';
 import { useHabitStore } from '../store/useHabitStore';
 
 const SettingsPage: React.FC = () => {
+  const tr = useT();
   const { preference, systemPrefersDark, setPreference } = useTheme();
+  const language = useHabitStore((s) => s.language);
+  const setLanguage = useHabitStore((s) => s.setLanguage);
   const notificationsEnabled = useHabitStore((s) => s.notificationsEnabled);
   const setNotificationsEnabled = useHabitStore((s) => s.setNotificationsEnabled);
   const replaceAllData = useHabitStore((s) => s.replaceAllData);
@@ -157,6 +161,33 @@ const SettingsPage: React.FC = () => {
             <IonItem lines="none">
               <IonRadio value="light" justify="space-between">
                 Terang
+              </IonRadio>
+            </IonItem>
+          </IonRadioGroup>
+        </IonList>
+
+        {/* Bahasa */}
+        <h2 className="sw-settings-section-title">{tr.language.title}</h2>
+        <IonList inset>
+          <IonRadioGroup
+            value={language}
+            onIonChange={(event) => {
+              const value = event.detail.value as Lang | undefined;
+              if (value === 'id' || value === 'en') {
+                void setLanguage(value).catch(() => {
+                  setErrorMessage(tr.languagePicker.saveError);
+                });
+              }
+            }}
+          >
+            <IonItem>
+              <IonRadio value="id" justify="space-between">
+                Bahasa Indonesia
+              </IonRadio>
+            </IonItem>
+            <IonItem lines="none">
+              <IonRadio value="en" justify="space-between">
+                English
               </IonRadio>
             </IonItem>
           </IonRadioGroup>

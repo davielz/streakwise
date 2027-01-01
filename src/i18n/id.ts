@@ -13,6 +13,7 @@ export const id = {
     cancel: 'Batal',
     done: 'Selesai',
     continue: 'Lanjut',
+    retry: 'Coba lagi',
     archive: 'Arsip',
     archiveAction: 'Arsipkan',
     restore: 'Pulihkan',
@@ -109,7 +110,18 @@ export const id = {
     oneHourBefore: (time: string) => `1 jam lagi, pukul ${time}`,
     minutesBefore: (min: number, time: string) => `${min} menit lagi, pukul ${time}`,
   },
+  language: {
+    title: 'Bahasa',
+  },
+  languagePicker: {
+    greeting: 'Halo',
+    subtitle: 'Pilih bahasamu',
+    ariaGroup: 'Bahasa / Language',
+    saveError: 'Gagal menyimpan bahasa. Coba lagi.',
+  },
   errors: {
     loadHabitsFailed: 'Gagal memuat daftar habit.',
+    dbOpenDetail: 'Terjadi kesalahan saat membuka database.',
+    dbOpenFailed: (detail: string) => `Database gagal dibuka. ${detail}`,
   },
 };
