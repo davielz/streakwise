@@ -1,3 +1,4 @@
+import { t, type Lang } from '../i18n';
 import type { CheckMode, GoalConfig, GoalHistoryEntry } from '../types/habit';
 
 export const MAX_CHECK_IN_VALUE = 999999;
@@ -8,26 +9,41 @@ export const DEFAULT_GOAL_CONFIG: GoalConfig = {
   unit: null,
 };
 
-const ID_NUMBER_FORMATTER = new Intl.NumberFormat('id-ID', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
+const NUMBER_FORMATTERS: Record<Lang, Intl.NumberFormat> = {
+  id: new Intl.NumberFormat('id-ID', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }),
+  en: new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }),
+};
+
+/**
+ * Memformat angka sesuai bahasa:
+ * - `id`: 5000 -> "5.000", 2.5 -> "2,5"
+ * - `en`: 5000 -> "5,000", 2.5 -> "2.5"
+ */
+export function formatNumber(value: number, lang: Lang = 'id'): string {
+  return NUMBER_FORMATTERS[lang].format(roundToTwoDecimals(value));
+}
 
 /**
  * Memformat angka dengan pemisah ribuan titik dan desimal koma (format Indonesia).
  * Contoh: 5000 -> "5.000", 2.5 -> "2,5".
  */
 export function formatIndonesianNumber(value: number): string {
-  return ID_NUMBER_FORMATTER.format(roundToTwoDecimals(value));
+  return formatNumber(value, 'id');
 }
 
 /**
- * Memformat angka target/nilai maksimal 2 desimal dengan koma (gaya Indonesia),
- * tanpa nol di belakang koma. Contoh: 8 -> "8", 2.5 -> "2,5".
+ * Memformat angka target/nilai maksimal 2 desimal sesuai bahasa,
+ * tanpa nol di belakang koma.
  */
-export function formatGoalValue(value: number): string {
+export function formatGoalValue(value: number, lang: Lang = 'id'): string {
   const rounded = roundToTwoDecimals(value);
-  return String(rounded).replace('.', ',');
+  return lang === 'en' ? String(rounded) : String(rounded).replace('.', ',');
 }
 
 /**
@@ -38,21 +54,22 @@ export function formatGoalValue(value: number): string {
  */
 export function parseTotalSheetInput(
   raw: string,
+  lang: Lang = 'id',
 ): { ok: true; value: number } | { ok: false; error: string } {
   const trimmed = raw.trim();
   if (!trimmed) return { ok: true, value: 0 };
   if (!/^\d+([.,]\d{1,2})?$/.test(trimmed)) {
     return {
       ok: false,
-      error: 'Masukkan angka non-negatif (maksimal 2 desimal).',
+      error: t(lang).goals.errNonNegativeDecimal,
     };
   }
   const num = Number(trimmed.replace(',', '.'));
   if (!Number.isFinite(num) || num < 0) {
-    return { ok: false, error: 'Nilai tidak boleh negatif.' };
+    return { ok: false, error: t(lang).goals.errNegative };
   }
   if (num > MAX_CHECK_IN_VALUE) {
-    return { ok: false, error: 'Nilai maksimal 999.999.' };
+    return { ok: false, error: t(lang).goals.errMaxValue };
   }
   return { ok: true, value: roundToTwoDecimals(num) };
 }
@@ -101,17 +118,22 @@ export function classifyCheckFeedback(params: {
   return 'over_up';
 }
 
-export function formatCheckModeLabel(checkMode: CheckMode): string {
-  return checkMode === 'total' ? 'Input total' : 'Tambah 1';
+export function formatCheckModeLabel(
+  checkMode: CheckMode,
+  lang: Lang = 'id',
+): string {
+  const dict = t(lang).habit;
+  return checkMode === 'total' ? dict.checkModeTotal : dict.checkModeAddOne;
 }
 
-export function formatGoalSummary(goal: GoalConfig): string {
+export function formatGoalSummary(goal: GoalConfig, lang: Lang = 'id'): string {
+  const dict = t(lang).habit;
   if (goal.habitType === 'yes_no') {
-    return 'Ya/Tidak';
+    return dict.yesNo;
   }
   const unitText = normalizeUnit(goal.unit);
-  const valText = formatGoalValue(goal.target);
-  return unitText ? `${valText} ${unitText} / hari` : `${valText} / hari`;
+  const valText = formatGoalValue(goal.target, lang);
+  return dict.perDay(valText, unitText);
 }
 
 /**

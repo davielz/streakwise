@@ -211,6 +211,7 @@ ion-tab-button {
 .sw-brand-logo {
   width: 28px;
   height: 28px;
+  border-radius: 8px;
   display: block;
   flex-shrink: 0;
 }
